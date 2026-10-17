@@ -26,11 +26,6 @@
  */
 package com.gitlab.srcmc.rctmod.api.data.sync;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.util.Collections;
 import java.util.HashMap;
@@ -39,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.nio.charset.StandardCharsets;
 
 import org.spongepowered.include.com.google.common.base.Objects;
 
@@ -46,6 +42,8 @@ import com.gitlab.srcmc.rctmod.api.RCTMod;
 import com.gitlab.srcmc.rctmod.api.data.pack.TrainerType;
 import com.gitlab.srcmc.rctmod.api.service.SeriesManager.SeriesGraph;
 import com.gitlab.srcmc.rctmod.api.utils.LevelUtils;
+import com.gitlab.srcmc.rctmod.api.utils.JsonUtils;
+import com.google.gson.JsonObject;
 
 import net.minecraft.world.entity.player.Player;
 
@@ -101,7 +99,7 @@ public class PlayerState implements Serializable {
         this.setLoading(true);
     }
 
-    protected void setLoading(boolean value) {
+    public void setLoading(boolean value) {
         this.isLoading = value;
     }
 
@@ -114,28 +112,53 @@ public class PlayerState implements Serializable {
             return new byte[]{};
         }
 
-        var buf = new ByteArrayOutputStream();
-
-        try(var oos = new ObjectOutputStream(buf)) {
-            oos.writeObject(this.updated);
-            this.updated = new PlayerState(this);
-            this.hasChanges = false;
-            return buf.toByteArray();
-        } catch(IOException e) {
-            throw new IllegalStateException(e);
-        }
+        var root = new JsonObject();
+        root.addProperty("version", 1);
+        root.addProperty("series", this.updated.currentSeries);
+        root.add("trainerDefeats", JsonUtils.GSON.toJsonTree(this.updated.trainerDefeatCounts));
+        var typeDefeats = new JsonObject();
+        this.updated.typeDefeatCounts.forEach((type, count) -> typeDefeats.addProperty(type.id(), count));
+        root.add("typeDefeats", typeDefeats);
+        root.add("defeated", JsonUtils.GSON.toJsonTree(this.updated.defeatedTrainerIds));
+        root.add("removed", JsonUtils.GSON.toJsonTree(this.updated.removedDefeatedTrainerIds));
+        this.updated = new PlayerState(this);
+        this.hasChanges = false;
+        return JsonUtils.GSON.toJson(root).getBytes(StandardCharsets.UTF_8);
     }
 
     public void deserializeUpdate(byte[] bytes) {
-        var buf = new ByteArrayInputStream(bytes);
-
-        try(var ois = new ObjectInputStream(buf)) {
-            this.update((PlayerState)ois.readObject());
-            this.hasChanges = false;
-            this.setLoading(false);
-        } catch(IOException | ClassNotFoundException e) {
-            throw new IllegalStateException(e);
+        var root = com.google.gson.JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
+        if(root.get("version").getAsInt() != 1) throw new IllegalArgumentException("Unsupported player state protocol version");
+        var updated = new PlayerState(this);
+        updated.currentSeries = root.get("series").getAsString();
+        if(updated.currentSeries.length() > 256) throw new IllegalArgumentException("Series id too long");
+        var trainerDefeats = root.getAsJsonObject("trainerDefeats");
+        var typeDefeats = root.getAsJsonObject("typeDefeats");
+        var defeated = root.getAsJsonArray("defeated");
+        var removed = root.getAsJsonArray("removed");
+        if(trainerDefeats.size() > 100_000 || typeDefeats.size() > 4096 || defeated.size() > 100_000 || removed.size() > 100_000) {
+            throw new IllegalArgumentException("Player state update exceeds structural limits");
         }
+        trainerDefeats.entrySet().forEach(entry -> {
+            int count = entry.getValue().getAsInt();
+            if(entry.getKey().length() > 512 || count < 0) throw new IllegalArgumentException("Invalid trainer defeat entry");
+            updated.trainerDefeatCounts.put(entry.getKey(), count);
+        });
+        typeDefeats.entrySet().forEach(entry -> {
+            int count = entry.getValue().getAsInt();
+            if(count < 0 || !TrainerType.ids().contains(entry.getKey())) throw new IllegalArgumentException("Invalid trainer type defeat count");
+            updated.typeDefeatCounts.put(TrainerType.valueOf(entry.getKey()), count);
+        });
+        defeated.forEach(id -> updated.defeatedTrainerIds.add(boundedId(id.getAsString())));
+        removed.forEach(id -> updated.removedDefeatedTrainerIds.add(boundedId(id.getAsString())));
+        this.update(updated);
+        this.hasChanges = false;
+        this.setLoading(false);
+    }
+
+    private static String boundedId(String id) {
+        if(id.length() > 512) throw new IllegalArgumentException("Trainer id too long");
+        return id;
     }
 
     public int getLevelCap() {

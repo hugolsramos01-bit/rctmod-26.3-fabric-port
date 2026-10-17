@@ -26,9 +26,6 @@
  */
 package com.gitlab.srcmc.rctmod.api.data.pack;
 
-import java.io.IOException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.util.Collections;
 import java.util.HashMap;
@@ -47,6 +44,7 @@ import com.gitlab.srcmc.rctmod.api.data.Optional;
 import com.gitlab.srcmc.rctmod.api.data.sync.PlayerState;
 import com.gitlab.srcmc.rctmod.api.utils.LevelUtils;
 import com.gitlab.srcmc.rctmod.api.utils.JsonUtils.JsonExclude;
+import com.gitlab.srcmc.rctmod.api.utils.JsonUtils.JsonSerializeExclude;
 import com.gitlab.srcmc.rctmod.api.utils.collections.StringSetList;
 import com.gitlab.srcmc.rctmod.compat.TBCSCompat.WinCommandsDeserializer;
 import com.google.gson.annotations.JsonAdapter;
@@ -81,6 +79,7 @@ public class TrainerMobData implements IDataPackObject, Serializable {
     private Optional<Integer> forceBattleMaxLevelDiff = Optional.empty();
 
     @JsonAdapter(WinCommandsDeserializer.class)
+    @JsonSerializeExclude
     private Map<Integer, ?> winCommands;
 
     @JsonExclude private Set<String> followdBy = new HashSet<>();
@@ -133,21 +132,10 @@ public class TrainerMobData implements IDataPackObject, Serializable {
         };
     }
 
-    private void writeObject(ObjectOutputStream oos) throws IOException {
-        // Since the type of win commands depends on a different library it
-        // is unsafe to include these during serialization (transient will
-        // prevent GSON from parsing the property, hence this workaround).
-        var winCommands = this.winCommands;
-        this.winCommands = null;
-        oos.defaultWriteObject();
-        this.winCommands = winCommands;
-        oos.writeObject(this.getType());
-    }
-
-    private void readObject(ObjectInputStream ois) throws ClassNotFoundException, IOException {
-        ois.defaultReadObject();
-        var type = TrainerType.registerOrGet(this.type, (TrainerType)ois.readObject());
-        this.lazyType = () -> type;
+    public void attachNetworkData(TrainerTeam team, String trainerId) {
+        this.trainerTeam = team == null ? new TrainerTeam() : team;
+        this.trainerId = trainerId == null ? "" : trainerId;
+        this.init();
     }
 
     public TrainerType getType() {
@@ -408,11 +396,6 @@ public class TrainerMobData implements IDataPackObject, Serializable {
             }
 
             this.rl = rl;
-            this.init();
-        }
-
-        private void readObject(ObjectInputStream ois) throws ClassNotFoundException, IOException {
-            ois.defaultReadObject();
             this.init();
         }
 

@@ -41,8 +41,11 @@ import java.util.stream.Stream;
 import com.gitlab.srcmc.rctapi.api.util.Text;
 import com.gitlab.srcmc.rctmod.ModCommon;
 import com.gitlab.srcmc.rctmod.api.data.pack.SeriesMetaData;
+import com.gitlab.srcmc.rctmod.api.utils.JsonUtils;
 import com.gitlab.srcmc.rctmod.api.utils.LangKeys;
 import com.gitlab.srcmc.rctmod.api.utils.PathUtils;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 
 public class SeriesManager implements Serializable {
     private static final long serialVersionUID = 0L;
@@ -64,6 +67,107 @@ public class SeriesManager implements Serializable {
 
     public void copyFrom(SeriesManager sm) {
         this.seriesGraphs = sm.seriesGraphs;
+    }
+
+    /** JSON snapshot used only for the server-to-client network protocol. */
+    JsonObject toNetworkJson() {
+        var root = new JsonObject();
+        var graphs = new JsonArray();
+        this.seriesGraphs.forEach((id, graph) -> {
+            if(EMPTY_SERIES_ID.equals(id) || FREEROAM_SERIES_ID.equals(id)) return;
+            var graphJson = new JsonObject();
+            graphJson.addProperty("id", id);
+            graphJson.add("metadata", JsonUtils.GSON.toJsonTree(graph.metaData));
+            var nodes = new JsonArray();
+            graph.map.values().forEach(node -> {
+                var nodeJson = new JsonObject();
+                nodeJson.addProperty("id", node.trainerId);
+                nodeJson.addProperty("optional", node.optional);
+                nodeJson.add("ancestors", strings(node.ancestors));
+                nodeJson.add("successors", strings(node.successors));
+                nodeJson.add("siblings", strings(node.siblings));
+                nodes.add(nodeJson);
+            });
+            graphJson.add("nodes", nodes);
+            graphs.add(graphJson);
+        });
+        root.add("graphs", graphs);
+        return root;
+    }
+
+    void loadNetworkJson(JsonObject root) {
+        var graphsJson = root.getAsJsonArray("graphs");
+        if(graphsJson == null || graphsJson.size() > 256) throw new IllegalArgumentException("Invalid series graph list");
+        var loaded = new HashMap<String, SeriesGraph>();
+        for(var graphElement : graphsJson) {
+            var graphJson = graphElement.getAsJsonObject();
+            String id = graphJson.get("id").getAsString();
+            if(id.length() > 256 || loaded.containsKey(id) || EMPTY_SERIES_ID.equals(id) || FREEROAM_SERIES_ID.equals(id)) {
+                throw new IllegalArgumentException("Invalid or duplicate series id");
+            }
+            var metadata = JsonUtils.GSON.fromJson(graphJson.get("metadata"), SeriesMetaData.class);
+            var graph = new SeriesGraph(metadata);
+            var nodesJson = graphJson.getAsJsonArray("nodes");
+            if(nodesJson == null || nodesJson.size() > 2048) throw new IllegalArgumentException("Invalid trainer node list");
+            var nodeRelations = new HashMap<String, JsonObject>();
+            for(var nodeElement : nodesJson) {
+                var nodeJson = nodeElement.getAsJsonObject();
+                String trainerId = nodeJson.get("id").getAsString();
+                if(trainerId.length() > 512 || graph.map.containsKey(trainerId)) throw new IllegalArgumentException("Invalid or duplicate trainer id");
+                var node = new TrainerNode(trainerId, nodeJson.get("optional").getAsBoolean());
+                graph.map.put(trainerId, node);
+                nodeRelations.put(trainerId, nodeJson);
+            }
+            nodeRelations.forEach((trainerId, nodeJson) -> {
+                var node = graph.map.get(trainerId);
+                connect(node.ancestors, nodeJson.getAsJsonArray("ancestors"), graph.map);
+                connect(node.successors, nodeJson.getAsJsonArray("successors"), graph.map);
+                connect(node.siblings, nodeJson.getAsJsonArray("siblings"), graph.map);
+            });
+            validateAcyclic(graph.map.values());
+            graph.sortGraph();
+            loaded.put(id, graph);
+        }
+        this.seriesGraphs = Collections.unmodifiableMap(loaded);
+    }
+
+    private static JsonArray strings(Set<TrainerNode> nodes) {
+        var values = new JsonArray();
+        nodes.forEach(node -> values.add(node.trainerId));
+        return values;
+    }
+
+    private static void connect(Set<TrainerNode> destination, JsonArray ids, Map<String, TrainerNode> nodes) {
+        if(ids == null || ids.size() > nodes.size()) throw new IllegalArgumentException("Invalid trainer graph edge list");
+        ids.forEach(id -> {
+            var target = nodes.get(id.getAsString());
+            if(target == null) throw new IllegalArgumentException("Unknown trainer graph edge target");
+            destination.add(target);
+        });
+    }
+
+    private static void validateAcyclic(java.util.Collection<TrainerNode> nodes) {
+        for(var node : nodes) {
+            if(node.successors.stream().anyMatch(target -> !target.ancestors.contains(node))
+                || node.ancestors.stream().anyMatch(source -> !source.successors.contains(node))
+                || node.siblings.stream().anyMatch(sibling -> !sibling.siblings.contains(node))) {
+                throw new IllegalArgumentException("Inconsistent trainer progression graph edges");
+            }
+        }
+        var indegree = new HashMap<TrainerNode, Integer>();
+        var queue = new java.util.ArrayDeque<TrainerNode>();
+        nodes.forEach(node -> indegree.put(node, node.successors.size()));
+        indegree.forEach((node, degree) -> { if(degree == 0) queue.add(node); });
+        int visited = 0;
+        while(!queue.isEmpty()) {
+            var node = queue.removeFirst();
+            visited++;
+            node.ancestors.forEach(ancestor -> {
+                int remaining = indegree.compute(ancestor, (key, value) -> value - 1);
+                if(remaining == 0) queue.add(ancestor);
+            });
+        }
+        if(visited != nodes.size()) throw new IllegalArgumentException("Cyclic trainer progression graph");
     }
 
     public Set<String> getSeriesIds() {

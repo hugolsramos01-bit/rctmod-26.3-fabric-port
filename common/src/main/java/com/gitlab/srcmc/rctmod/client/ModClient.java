@@ -39,7 +39,6 @@ import com.gitlab.srcmc.rctmod.ModRegistries;
 import com.gitlab.srcmc.rctmod.api.RCTMod;
 import com.gitlab.srcmc.rctmod.api.data.pack.DataPackManager;
 import com.gitlab.srcmc.rctmod.api.data.sync.PlayerState;
-import com.gitlab.srcmc.rctmod.api.utils.ArrUtils;
 import com.gitlab.srcmc.rctmod.api.utils.LangKeys;
 import com.gitlab.srcmc.rctmod.client.renderer.TargetArrowRenderer;
 import com.gitlab.srcmc.rctmod.client.renderer.TrainerAssociationRenderer;
@@ -114,11 +113,20 @@ public class ModClient {
         }
 
         if(!tm.isLoading() && !ModClient.playerStateUpdates.isEmpty()) {
-            PlayerState.get(ModCommon.localPlayer()).deserializeUpdate(ModClient.playerStateUpdates.poll());
+            try {
+                PlayerState.get(ModCommon.localPlayer()).deserializeUpdate(ModClient.playerStateUpdates.poll());
+            } catch(RuntimeException e) {
+                ModCommon.LOG.error("Rejected invalid player state network update", e);
+                PlayerState.get(ModCommon.localPlayer()).setLoading(false);
+            }
         }
 
         if(!ModClient.fileDownloadUpdates.isEmpty()) {
-            saveFile(BatchedPayload.<FileData>from(ModClient.fileDownloadUpdates.poll()));
+            try {
+                saveFile(FileData.decode(BatchedPayload.combine(ModClient.fileDownloadUpdates.poll())));
+            } catch(RuntimeException e) {
+                ModCommon.LOG.error("Rejected invalid file download network payload", e);
+            }
         }
 
         TargetArrowRenderer.getInstance().tick();
@@ -162,17 +170,22 @@ public class ModClient {
     private static final Queue<Payload[]> trainerManagerUpdates = new ConcurrentLinkedDeque<>();
     private static final Queue<Payload[]> fileDownloadUpdates = new ConcurrentLinkedDeque<>();
 
-    static List<byte[]> PLAYER_STATE_PAYLOADS = new ArrayList<>();
+    static List<Payload> PLAYER_STATE_PAYLOADS = new ArrayList<>();
     static List<Payload> TRAINER_MANAGER_PAYLOADS = new ArrayList<>();
     static List<Payload> FILE_DOWNLOAD_PAYLOADS = new ArrayList<>();
     
     static void receivePlayerState(BatchedPayload.Payload pl, PacketContext context) {
         PlayerState.get(ModCommon.localPlayer()).setLoading();
-        PLAYER_STATE_PAYLOADS.add(pl.bytes());
+        PLAYER_STATE_PAYLOADS.add(pl);
 
         if(pl.remainingBatches() == 0) {
-            if(!ModClient.playerStateUpdates.offer(ArrUtils.combine(PLAYER_STATE_PAYLOADS))) {
-                ModCommon.LOG.error("Failed to store player state updates");
+            try {
+                if(!ModClient.playerStateUpdates.offer(BatchedPayload.combine(PLAYER_STATE_PAYLOADS.toArray(new Payload[0])))) {
+                    ModCommon.LOG.error("Failed to store player state updates");
+                }
+            } catch(RuntimeException e) {
+                ModCommon.LOG.error("Rejected invalid player state batches", e);
+                PlayerState.get(ModCommon.localPlayer()).setLoading(false);
             }
 
             PLAYER_STATE_PAYLOADS.clear();
@@ -189,6 +202,9 @@ public class ModClient {
             }
 
             TRAINER_MANAGER_PAYLOADS.clear();
+        } else if(TRAINER_MANAGER_PAYLOADS.size() > BatchedPayload.MAX_BATCHES) {
+            TRAINER_MANAGER_PAYLOADS.clear();
+            RCTMod.getInstance().getTrainerManager().setLoading(false);
         }
     }
 
@@ -200,6 +216,8 @@ public class ModClient {
                 ModCommon.LOG.error("Failed to store file download updates");
             }
 
+            FILE_DOWNLOAD_PAYLOADS.clear();
+        } else if(FILE_DOWNLOAD_PAYLOADS.size() > BatchedPayload.MAX_BATCHES) {
             FILE_DOWNLOAD_PAYLOADS.clear();
         }
     }

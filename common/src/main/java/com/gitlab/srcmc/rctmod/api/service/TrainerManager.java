@@ -26,7 +26,8 @@
  */
 package com.gitlab.srcmc.rctmod.api.service;
 
-import java.io.Serializable;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -52,12 +53,14 @@ import com.gitlab.srcmc.rctmod.api.data.save.TrainerBattleMemory;
 import com.gitlab.srcmc.rctmod.api.data.save.TrainerPlayerData;
 import com.gitlab.srcmc.rctmod.api.data.save.SavedDataCodecs;
 import com.gitlab.srcmc.rctmod.api.utils.PathUtils;
+import com.gitlab.srcmc.rctmod.api.utils.JsonUtils;
 import com.gitlab.srcmc.rctmod.commands.utils.SuggestionUtils;
 import com.gitlab.srcmc.rctmod.network.BatchedPayload;
 import com.gitlab.srcmc.rctmod.network.BatchedPayloads;
 import com.gitlab.srcmc.rctmod.server.ModServer;
 import com.gitlab.srcmc.rctmod.world.entities.TrainerMob;
-import com.google.gson.JsonElement;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -84,9 +87,8 @@ public class TrainerManager extends DataPackManager {
     private boolean loading, isReloadedAsDatapack;
     private boolean reloadRequired;
 
-    record Payload(Map<String, TrainerMobData> trainerMobs, SeriesManager seriesManager) implements Serializable {
-        private static final long serialVersionUID = 0;
-    }
+    private static final int NETWORK_SNAPSHOT_VERSION = 1;
+    private static final int MAX_NETWORK_TRAINERS = 100_000;
 
     public TrainerManager() {
         super(PackType.SERVER_DATA);
@@ -123,10 +125,11 @@ public class TrainerManager extends DataPackManager {
 
     public void fromPayloads(BatchedPayload.Payload[] pls) {
         var t = new Thread(() -> {
-            TrainerType.clear();
-            Payload pl = BatchedPayload.<Payload>from(pls);
-            this.trainerMobs = pl.trainerMobs();
-            this.seriesManager.copyFrom(pl.seriesManager());
+            try {
+                this.loadNetworkSnapshot(BatchedPayload.combine(pls));
+            } catch(RuntimeException e) {
+                ModCommon.LOG.error("Rejected invalid trainer manager network snapshot", e);
+            }
             this.payloadUpdateThreads.poll(); // self
 
             if(!this.payloadUpdateThreads.isEmpty()) {
@@ -145,9 +148,65 @@ public class TrainerManager extends DataPackManager {
     }
 
     public BatchedPayload.Payload[] toPayloads() {
-        return BatchedPayloads.TRAINER_MANAGER.payloads(new Payload(
-            this.trainerMobs,
-            this.seriesManager));
+        return BatchedPayloads.TRAINER_MANAGER.payloads(this.networkSnapshot());
+    }
+
+    byte[] networkSnapshot() {
+        var root = new JsonObject();
+        root.addProperty("version", NETWORK_SNAPSHOT_VERSION);
+        var types = new JsonArray();
+        TrainerType.values().stream().sorted((a, b) -> a.id().compareTo(b.id())).forEach(type -> {
+            var entry = new JsonObject();
+            entry.addProperty("id", type.id());
+            entry.add("data", JsonUtils.GSON.toJsonTree(type));
+            types.add(entry);
+        });
+        root.add("types", types);
+        var trainers = new JsonArray();
+        this.trainerMobs.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
+            var value = new JsonObject();
+            value.addProperty("id", entry.getKey());
+            value.add("data", JsonUtils.GSON.toJsonTree(entry.getValue()));
+            value.add("team", JsonUtils.GSON.toJsonTree(entry.getValue().getTrainerTeam()));
+            trainers.add(value);
+        });
+        root.add("trainers", trainers);
+        root.add("series", this.seriesManager.toNetworkJson());
+        return JsonUtils.GSON.toJson(root).getBytes(StandardCharsets.UTF_8);
+    }
+
+    void loadNetworkSnapshot(byte[] bytes) {
+        var root = com.google.gson.JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
+        if(root.get("version").getAsInt() != NETWORK_SNAPSHOT_VERSION) throw new IllegalArgumentException("Unsupported trainer snapshot version");
+        var types = root.getAsJsonArray("types");
+        var trainers = root.getAsJsonArray("trainers");
+        if(types == null || types.size() > 4096 || trainers == null || trainers.size() > MAX_NETWORK_TRAINERS) {
+            throw new IllegalArgumentException("Trainer snapshot exceeds structural limits");
+        }
+        var loadedTypes = new ArrayList<Map.Entry<String, TrainerType>>();
+        types.forEach(element -> {
+            var entry = element.getAsJsonObject();
+            String id = entry.get("id").getAsString();
+            if(id.isBlank() || id.length() > 256 || loadedTypes.stream().anyMatch(type -> type.getKey().equals(id))) throw new IllegalArgumentException("Invalid or duplicate trainer type");
+            loadedTypes.add(Map.entry(id, JsonUtils.GSON.fromJson(entry.get("data"), TrainerType.class)));
+        });
+        var loaded = new HashMap<String, TrainerMobData>();
+        trainers.forEach(element -> {
+            var entry = element.getAsJsonObject();
+            String id = entry.get("id").getAsString();
+            if(id.isBlank() || id.length() > 512 || loaded.containsKey(id)) throw new IllegalArgumentException("Invalid or duplicate trainer entry");
+            var data = JsonUtils.GSON.fromJson(entry.get("data"), TrainerMobData.class);
+            var team = JsonUtils.GSON.fromJson(entry.get("team"), com.gitlab.srcmc.rctmod.api.data.pack.TrainerTeam.class);
+            if(data == null || team == null) throw new IllegalArgumentException("Trainer data is missing");
+            data.attachNetworkData(team, id);
+            loaded.put(id, data);
+        });
+        var series = new SeriesManager();
+        series.loadNetworkJson(root.getAsJsonObject("series"));
+        TrainerType.clear();
+        loadedTypes.forEach(entry -> TrainerType.register(entry.getKey(), entry.getValue()));
+        this.trainerMobs = loaded;
+        this.seriesManager.copyFrom(series);
     }
 
     public SeriesManager getSeriesManager() {

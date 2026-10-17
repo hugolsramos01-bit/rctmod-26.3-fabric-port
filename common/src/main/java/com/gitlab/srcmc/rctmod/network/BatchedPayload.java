@@ -26,16 +26,9 @@
  */
 package com.gitlab.srcmc.rctmod.network;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
-import java.io.Serializable;
-import java.util.stream.Stream;
 
 import com.gitlab.srcmc.rctmod.ModCommon;
-import com.gitlab.srcmc.rctmod.api.utils.ArrUtils;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -45,6 +38,8 @@ import net.minecraft.resources.Identifier;
 
 public class BatchedPayload {
     public static final int DEFAULT_BATCH_SIZE = (int)Math.pow(2, 18);
+    public static final int MAX_BATCHES = 1024;
+    public static final int MAX_PAYLOAD_BYTES = 64 * 1024 * 1024;
 
     public final StreamCodec<RegistryFriendlyByteBuf, Payload> CODEC = StreamCodec.of(
         (b, v) -> {
@@ -53,7 +48,9 @@ public class BatchedPayload {
         },
         b -> {
             var i = b.readInt();
-            var a = b.readByteArray();
+            if(i < 0 || i >= MAX_BATCHES) throw new IllegalArgumentException("Invalid remaining batch count: " + i);
+            var a = b.readByteArray(DEFAULT_BATCH_SIZE);
+            if(a.length > DEFAULT_BATCH_SIZE) throw new IllegalArgumentException("Payload batch too large: " + a.length);
             return new Payload(a, i);
         }
     );
@@ -88,10 +85,13 @@ public class BatchedPayload {
     }
 
     public Payload payload(byte[] bytes) {
-        return payload(bytes);
+        return payload(bytes, 0);
     }
 
     public Payload payload(byte[] bytes, int remainingBatches) {
+        if(bytes.length > DEFAULT_BATCH_SIZE || remainingBatches < 0 || remainingBatches >= MAX_BATCHES) {
+            throw new IllegalArgumentException("Invalid payload chunk");
+        }
         return new Payload(bytes, remainingBatches);
     }
 
@@ -100,45 +100,36 @@ public class BatchedPayload {
     }
 
     public Payload[] payloads(byte[] bytes, int batchSize) {
-        var batches = ArrUtils.split(bytes, batchSize);
-        var pls = new Payload[batches.size()];
-        var i = 0;
-
-        for(var b : batches) {
-            pls[i] = new Payload(b, batches.size() - (i + 1));
-            ++i;
+        if(batchSize < 1 || batchSize > DEFAULT_BATCH_SIZE) throw new IllegalArgumentException("Invalid batch size: " + batchSize);
+        if(bytes.length > MAX_PAYLOAD_BYTES) throw new IllegalArgumentException("Payload too large: " + bytes.length);
+        int count = Math.max(1, (bytes.length + batchSize - 1) / batchSize);
+        if(count > MAX_BATCHES) throw new IllegalArgumentException("Too many payload batches: " + count);
+        var pls = new Payload[count];
+        for(int i = 0; i < count; i++) {
+            int from = i * batchSize;
+            int to = Math.min(bytes.length, from + batchSize);
+            pls[i] = new Payload(java.util.Arrays.copyOfRange(bytes, from, to), count - i - 1);
         }
-
         return pls;
     }
 
-    public <T extends Serializable> Payload[] payloads(T obj) {
-        return this.payloads(obj, DEFAULT_BATCH_SIZE);
-    }
-
-    public <T extends Serializable> Payload[] payloads(T obj, int batchSize) {
-        var bytes = new ByteArrayOutputStream();
-
-        try(var oos = new ObjectOutputStream(bytes)) {
-            oos.writeObject(obj);
-            return this.payloads(bytes.toByteArray(), batchSize);
-        } catch (IOException e) {
-            ModCommon.LOG.error(e.getMessage(), e);
+    public static byte[] combine(Payload[] payloads) {
+        if(payloads == null || payloads.length == 0 || payloads.length > MAX_BATCHES) {
+            throw new IllegalArgumentException("Invalid batch count");
         }
-
-        return new Payload[0];
-    }
-
-    @SuppressWarnings("unchecked")
-    public static <T extends Serializable> T from(Payload[] payloads) {
-        var bytes = new ByteArrayInputStream(ArrUtils.combine(Stream.of(payloads).map(pl -> pl.bytes).toList()));
-
-        try(var ois = new ObjectInputStream(bytes)) {
-            return (T)ois.readObject();
-        } catch(IOException | ClassNotFoundException e) {
-            ModCommon.LOG.error(e.getMessage(), e);
-            return null;
+        var out = new ByteArrayOutputStream();
+        for(int i = 0; i < payloads.length; i++) {
+            var payload = payloads[i];
+            if(payload == null || payload.remainingBatches() != payloads.length - i - 1) {
+                throw new IllegalArgumentException("Payload batches are incomplete or out of order");
+            }
+            byte[] chunk = payload.bytes();
+            if(chunk.length > DEFAULT_BATCH_SIZE || out.size() + chunk.length > MAX_PAYLOAD_BYTES) {
+                throw new IllegalArgumentException("Payload exceeds size limits");
+            }
+            out.writeBytes(chunk);
         }
+        return out.toByteArray();
     }
 
     public static BatchedPayload create(String id) {

@@ -60,6 +60,7 @@ public final class JsonUtils<T> {
         .registerTypeAdapter(StringList2d.class, StringList2d.createDeserializer())
         .registerTypeAdapter(StringSetList.class, StringSetList.createDeserializer())
         .addSerializationExclusionStrategy(new AnnotationExclusionStrategy())
+        .addSerializationExclusionStrategy(new SerializationOnlyExclusionStrategy())
         .addDeserializationExclusionStrategy(new AnnotationExclusionStrategy())
         .setPrettyPrinting()
         .disableHtmlEscaping()
@@ -114,6 +115,10 @@ public final class JsonUtils<T> {
     @Target(ElementType.FIELD)
     public static @interface JsonExclude {}
 
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target(ElementType.FIELD)
+    public static @interface JsonSerializeExclude {}
+
     static class AnnotationExclusionStrategy implements ExclusionStrategy {
         @Override
         public boolean shouldSkipClass(Class<?> clazz) {
@@ -123,6 +128,13 @@ public final class JsonUtils<T> {
         @Override
         public boolean shouldSkipField(FieldAttributes field) {
             return field.getAnnotation(JsonExclude.class) != null || field.hasModifier(Modifier.TRANSIENT);
+        }
+    }
+
+    static class SerializationOnlyExclusionStrategy implements ExclusionStrategy {
+        @Override public boolean shouldSkipClass(Class<?> clazz) { return false; }
+        @Override public boolean shouldSkipField(FieldAttributes field) {
+            return field.getAnnotation(JsonSerializeExclude.class) != null;
         }
     }
 }

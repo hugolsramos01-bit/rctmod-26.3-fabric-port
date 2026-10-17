@@ -78,6 +78,30 @@ O JAR padrão pequeno da RCTAPI contém os entrypoints Fabric, mas não as class
 2. Salvar e reabrir o mundo/servidor descartável: conferir os dados em uma nova instância de armazenamento, sem reutilizar os objetos em cache.
 3. Instalação pelos dois JARs locais e dependências externas: inicialização de cliente/servidor e conexão, seguida dos mesmos fluxos de batalha. Validar visualmente NPC, balões e seta; então ampliar para trocas, formatos de batalha e addons opcionais.
 
+## Continuação da validação — 17/10/2026
+
+### Protocolo de rede do RCT Mod
+
+Removidos `ObjectInputStream`/`ObjectOutputStream` dos três fluxos servidor→cliente. `PlayerState` e o snapshot de `TrainerManager` usam JSON com versão explícita; os downloads usam um envelope binário versionado com tamanhos declarados e limites. Os lotes validam tamanho, contagem, sequência e total antes de combinar. O snapshot também limita séries, treinadores e nós e rejeita grafo cíclico antes de ordená-lo. Os comandos opcionais de vitória do TBCS continuam excluídos do snapshot, como eram excluídos da serialização anterior.
+
+O protocolo é incompatível com clientes RCT Mod anteriores: cliente e servidor precisam usar o mesmo build 26.3. Isto é uma mudança do tráfego de rede, não uma migração dos arquivos salvos do mundo.
+
+### Resultados executados
+
+- `:common:compileJava` e `:fabric:compileJava` passaram.
+- `:common:test` passou com os testes de fragmentação/ordem, envelope de download, codecs de dados persistentes, recarga de datapack e utilitários. Um teste continua intencionalmente ignorado.
+- `:fabric:compileGametestJava`, `:fabric:build` e `:fabric:runGameTest` passaram; o servidor de GameTest inicializou o pacote 26.3 e executou o fluxo de batalha existente.
+- Os dois artefatos do RCT foram instalados manualmente numa pasta nova `build/external-install-26.3`, fora do `runServer` do Gradle. O servidor Fabric 0.19.5/Minecraft 26.3 abriu o mundo descartável, carregou Cobblemon, RCTAPI e RCT Mod, registrou 1.559 treinadores e encerrou com `stop`. Evidência: `build/external-install-26.3/logs/latest.log`. Não houve conexão de um cliente real; portanto, a troca dos novos pacotes em socket cliente-servidor ainda não foi demonstrada.
+
+### Addons e plataforma não validados
+
+- **TBCS:** o JAR disponível em cache é `0.15.0-beta` e seu `fabric.mod.json` exige Minecraft `1.21.1`; não deve ser instalado no 26.3. A inspeção de `javap` confirmou que a classe de comandos contém o método `registerWinCommands` esperado pelo RCT, mas isso só verifica a assinatura daquele binário antigo. A integração com TBCS 26.3 continua pendente de um build 26.3 do próprio TBCS; nenhum teste de runtime foi alegado.
+- **NeoForge:** o módulo local continua excluído de `settings.gradle`, `enabled_platforms=fabric` e o `neoforge_version=21.1.219` é da geração 1.21.x. Este checkout do Cobblemon fornece artefato Fabric 26.3, não uma dependência NeoForge 26.3. Logo, compilar só o módulo de RCT contra essas coordenadas não validaria uma instalação jogável. O port NeoForge depende primeiro de Cobblemon 26.3 NeoForge e das versões 26.3 correspondentes de RCTAPI e dependências.
+
+### Branches e dependências GitHub
+
+Os três projetos permanecem em repositórios separados e nenhum passo desta trilha usa `main`. RCTAPI e RCT Mod usam `codex/minecraft-26.3`; no Cobblemon, o port mais recente está em `codex/pokemon-model-culling-26.3` (`e7aaa66553`), enquanto `codex/minecraft-26.3` permanece no ancestral `35aa5c6068`. Não movi essa referência durante esta rodada para preservar alterações locais ainda não publicadas nesse checkout; portanto, a nomenclatura dos branches do Cobblemon ainda precisa ser consolidada. As coordenadas em uso são Cobblemon `1.8.2+26.3`, RCTAPI `0.16.2-beta-mc26.3-dev` e RCT Mod `0.19.2-beta-mc26.3-dev`.
+
 ## Cartão, skin de NPC e geometria dos Pokémon — 13/10/2026
 
 ### Cartão do treinador

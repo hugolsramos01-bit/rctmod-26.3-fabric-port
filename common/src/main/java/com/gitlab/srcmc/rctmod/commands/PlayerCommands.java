@@ -377,13 +377,13 @@ public final class PlayerCommands {
                         var buf = new ByteArrayOutputStream();
                         ImageIO.write(img, "png", buf);
                         var pngBytes = buf.toByteArray();
-                        var pngPls = BatchedPayloads.FILE_DOWNLOAD.payloads(new FileData(getPath(player, tpd, "png"), pngBytes));
+                        var pngPls = BatchedPayloads.FILE_DOWNLOAD.payloads(new FileData(getPath(player, tpd, "png"), pngBytes).encode());
                         player.level().getServer().execute(() -> Stream.of(pngPls).forEach(p -> NetworkManager.sendToPlayer((ServerPlayer)player, p)));
                         break;
                     case SVG:
                         var docs = GraphUtils.generateSVG(PlayerState.get(player), subGraph, tpd.getCurrentSeries(), true);
                         var svgBytes = mxXmlUtils.getXml(docs).getBytes();
-                        var svgPls = BatchedPayloads.FILE_DOWNLOAD.payloads(new FileData(getPath(player, tpd, "svg"), svgBytes));
+                        var svgPls = BatchedPayloads.FILE_DOWNLOAD.payloads(new FileData(getPath(player, tpd, "svg"), svgBytes).encode());
                         player.level().getServer().execute(() -> Stream.of(svgPls).forEach(p -> NetworkManager.sendToPlayer((ServerPlayer)player, p)));
                         break;
                     default: // UML
