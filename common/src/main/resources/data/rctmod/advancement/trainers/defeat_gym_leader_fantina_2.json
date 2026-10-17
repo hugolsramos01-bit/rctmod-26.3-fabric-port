@@ -3,20 +3,16 @@
     "defeat_gym_leader_fantina_2": {
       "conditions": {
         "count": 1,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [
           "gym_leader_fantina_058e"
         ],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "rctmod:defeat_count"
     }
   },
   "display": {
     "announce_to_chat": true,
-    "background": null,
     "description": {
       "translate": "advancements.rctmod.defeat_gym_leader_fantina_2.description"
     },

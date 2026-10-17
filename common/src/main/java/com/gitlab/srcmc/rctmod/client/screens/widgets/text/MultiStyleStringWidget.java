@@ -31,9 +31,11 @@ import java.util.List;
 
 import com.gitlab.srcmc.rctmod.client.screens.widgets.TrainerDataWidget;
 
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.TextAlignment;
+import net.minecraft.client.gui.GuiGraphicsExtractor.HoveredTextEffects;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.CommonComponents;
@@ -73,6 +75,18 @@ public class MultiStyleStringWidget extends StringWidget {
       this.active = true;
    }
 
+   @Override
+   public int getWidth() {
+      return this.width;
+   }
+
+   @Override
+   public void setMessage(Component component) {
+      var width = this.getWidth();
+      super.setMessage(component);
+      this.setWidth(width);
+   }
+
    public MultiStyleStringWidget addStyle(Style style) {
       this.styles.add(this.styles.get(0).copy().withStyle(style));
       return this;
@@ -91,29 +105,23 @@ public class MultiStyleStringWidget extends StringWidget {
       return this;
    }
 
-   @Override
    public MultiStyleStringWidget alignRight() {
-      super.alignRight();
       this.alignX = 1.0f;
       return this;
    }
 
-   @Override
    public MultiStyleStringWidget alignLeft() {
-      super.alignLeft();
       this.alignX = 0f;
       return this;
    }
 
-   @Override
    public MultiStyleStringWidget alignCenter() {
-      super.alignCenter();
       this.alignX = 0.5f;
       return this;
    }
 
    @Override
-   public void renderWidget(GuiGraphics guiGraphics, int i, int j, float c) {
+   public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int i, int j, float c) {
       var component = this.getMessage();
       var font = this.getFont();
       var w = this.getWidth();
@@ -136,13 +144,13 @@ public class MultiStyleStringWidget extends StringWidget {
             var y2 = y1 + this.absHeight();
 
             guiGraphics.enableScissor(x1, y1, x2, y2);
-            guiGraphics.drawString(font, component.getVisualOrderText(), x - (int)(g + 0.5), y, this.getColor());
+            guiGraphics.textRendererForWidget(this, HoveredTextEffects.TOOLTIP_AND_CURSOR).accept(x - (int)(g + 0.5), y, component);
             guiGraphics.disableScissor();
          } else {
-            guiGraphics.drawString(font, clip(component, w), x, y, this.getColor());
+            guiGraphics.textRendererForWidget(this, HoveredTextEffects.TOOLTIP_AND_CURSOR).accept(x, y, clip(component, w));
          }
       } else {
-         guiGraphics.drawString(font, component.getVisualOrderText(), x, y, this.getColor());
+         guiGraphics.textRendererForWidget(this, HoveredTextEffects.TOOLTIP_AND_CURSOR).accept(x, y, component);
       }
    }
 
@@ -162,7 +170,7 @@ public class MultiStyleStringWidget extends StringWidget {
       return this.getHeight();
    }
 
-   public boolean isHovered(GuiGraphics guiGraphics, int i, int j) {
+   public boolean isHovered(GuiGraphicsExtractor guiGraphics, int i, int j) {
       return this.isMouseOver(this.owner.localX(i), this.owner.localY(j));
    }
 

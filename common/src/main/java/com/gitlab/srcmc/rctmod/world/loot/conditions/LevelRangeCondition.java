@@ -26,10 +26,7 @@
  */
 package com.gitlab.srcmc.rctmod.world.loot.conditions;
 
-import java.util.Collections;
-import java.util.HashSet;
 import java.util.Set;
-import java.util.function.Supplier;
 
 import com.gitlab.srcmc.rctmod.ModRegistries;
 import com.gitlab.srcmc.rctmod.api.RCTMod;
@@ -37,32 +34,31 @@ import com.gitlab.srcmc.rctmod.world.entities.TrainerMob;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
-import net.minecraft.world.level.storage.loot.IntRange;
+import net.minecraft.util.context.ContextKey;
+import net.minecraft.world.level.storage.loot.IntRangePredicate;
 import net.minecraft.world.level.storage.loot.LootContext;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParam;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
-import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
 
-public record LevelRangeCondition(IntRange range) implements LootItemCondition {
-    private static Supplier<LootItemConditionType> TYPE = ModRegistries.LootItemConditions.LEVEL_RANGE;
+public record LevelRangeCondition(IntRangePredicate range) implements LootItemCondition {
 
     public static final MapCodec<LevelRangeCondition> CODEC = RecordCodecBuilder.mapCodec(
         instance -> instance.group(
-            IntRange.CODEC.fieldOf("range").forGetter(LevelRangeCondition::range)
+            IntRangePredicate.CODEC.fieldOf("range").forGetter(LevelRangeCondition::range)
         ).apply(instance, LevelRangeCondition::new)
     );
 
-    public LootItemConditionType getType() {
-        return TYPE.get();
+    public MapCodec<LevelRangeCondition> codec() {
+        return CODEC;
     }
 
-    public Set<LootContextParam<?>> getReferencedContextParams() {
-        return Collections.unmodifiableSet(new HashSet<>(this.range.getReferencedContextParams()));
+    @Override
+    public Set<ContextKey<?>> getReferencedContextParams() {
+        return Set.of(LootContextParams.THIS_ENTITY);
     }
 
     public boolean test(LootContext lootContext) {
-        if(lootContext.getParamOrNull(LootContextParams.THIS_ENTITY) instanceof TrainerMob mob) {
+        if(lootContext.getOptional(LootContextParams.THIS_ENTITY) instanceof TrainerMob mob) {
             var teamLevel = RCTMod.getInstance().getTrainerManager()
                 .getData(mob).getTrainerTeam().getTeam().stream()
                 .map(p -> p.getLevel()).max(Integer::compare).orElse(0);

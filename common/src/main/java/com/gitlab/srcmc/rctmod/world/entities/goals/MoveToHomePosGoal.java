@@ -29,6 +29,7 @@ package com.gitlab.srcmc.rctmod.world.entities.goals;
 import com.gitlab.srcmc.rctmod.world.entities.TrainerMob;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.ai.goal.MoveToBlockGoal;
 import net.minecraft.world.level.LevelReader;
 
@@ -98,7 +99,7 @@ public class MoveToHomePosGoal extends MoveToBlockGoal {
     }
 
     protected void centerOnTarget() {
-        var t = this.blockPos.getCenter();
+        var t = Vec3.atCenterOf(this.blockPos);
         this.trainerMob.getMoveControl().setWantedPosition(t.x, t.y, t.z, this.speedModifier);
     }
 

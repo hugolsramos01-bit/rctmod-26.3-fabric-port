@@ -88,7 +88,7 @@ public class RandomStrollAwayGoal extends RandomStrollGoal {
     protected Vec3 getPosition() {
         var r = this.mob.getRandom().nextFloat();
 
-        if(this.mob.isInWaterOrBubble() || this.mob.isInLava()) {
+        if(this.mob.isInWater() || this.mob.isInLava()) {
             Vec3 vec3 = LandRandomPos.getPosTowards(this.mob, 15, 7, this.mob.getPosition(1F).add((int)(r*this.direction[0]), 0, (int)(r*this.direction[1])));
             return vec3 == null ? super.getPosition() : vec3;
         } else {

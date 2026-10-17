@@ -27,6 +27,7 @@
 package com.gitlab.srcmc.rctmod.api.data.save;
 
 import java.io.File;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -34,6 +35,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import com.gitlab.srcmc.rctmod.ModCommon;
 import com.gitlab.srcmc.rctmod.api.RCTMod;
 import com.gitlab.srcmc.rctmod.api.data.sync.PlayerState;
@@ -42,24 +44,30 @@ import com.gitlab.srcmc.rctmod.api.service.TrainerManager;
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.storage.SavedDataStorage;
 
 public class TrainerBattleMemory extends SavedData {
     private static final int GROUPS = 42; // change to update (GROUPS > 0)
+    private static final Map<String, SavedDataType<TrainerBattleMemory>> TYPES = new ConcurrentHashMap<>();
     private Map<String, Map<UUID, Integer>> defeatedBy = new HashMap<>();
+
+    public static SavedDataType<TrainerBattleMemory> type(String fileName) {
+        return TYPES.computeIfAbsent(fileName, name -> SavedDataCodecs.type(name, TrainerBattleMemory::new,
+            SavedDataCodecs.codec(tag -> of(tag, null), data -> data.save(new CompoundTag(), null))));
+    }
 
     public static TrainerBattleMemory of(CompoundTag tag, Provider provider) {
         var tbm = new TrainerBattleMemory();
-        var defeats = tag.getCompound("defeats");
+        var defeats = tag.getCompoundOrEmpty("defeats");
 
-        defeats.getAllKeys().forEach(tid -> {
+        defeats.keySet().forEach(tid -> {
             var defeatedBy = new HashMap<UUID, Integer>();
-            var defeatsTag = defeats.getCompound(tid);
-            defeatsTag.getAllKeys().forEach(pid -> defeatedBy.put(UUID.fromString(pid), defeatsTag.getInt(pid)));
+            var defeatsTag = defeats.getCompoundOrEmpty(tid);
+            defeatsTag.keySet().forEach(pid -> defeatedBy.put(UUID.fromString(pid), defeatsTag.getIntOr(pid, 0)));
             tbm.defeatedBy.put(tid, defeatedBy);
         });
 
@@ -116,7 +124,6 @@ public class TrainerBattleMemory extends SavedData {
         return count == null ? 0 : count;
     }
 
-    @Override
     public CompoundTag save(CompoundTag compoundTag, Provider provider) {
         var defeatsTag = new CompoundTag();
 
@@ -135,7 +142,13 @@ public class TrainerBattleMemory extends SavedData {
     private static final List<File> LEGACY_FILES = new ArrayList<>();
 
     public static class Version extends SavedData {
+        private static final SavedDataType<Version> TYPE = SavedDataCodecs.type(Version.filePath(), Version::new,
+            SavedDataCodecs.codec(tag -> Version.of(tag, null), data -> data.save(new CompoundTag(), null)));
         private int groups;
+
+        private static SavedDataType<Version> type() {
+            return TYPE;
+        }
 
         private static String filePath() {
             return String.format("%s.trainers.ver", ModCommon.MOD_ID);
@@ -143,7 +156,7 @@ public class TrainerBattleMemory extends SavedData {
 
         private static Version of(CompoundTag tag, Provider provider) {
             var ver = new Version();
-            ver.groups = tag.getInt("groups");
+            ver.groups = tag.getIntOr("groups", 0);
             return ver;
         }
 
@@ -156,7 +169,6 @@ public class TrainerBattleMemory extends SavedData {
             this.setDirty();
         }
 
-        @Override
         public CompoundTag save(CompoundTag tag, Provider provider) {
             tag.putInt("groups", this.groups);
             return tag;
@@ -173,10 +185,9 @@ public class TrainerBattleMemory extends SavedData {
         }
     }
 
-    public static Version getVersion(DimensionDataStorage dds) {
-        return dds.computeIfAbsent(
-            new Factory<>(Version::new, Version::of, DataFixTypes.LEVEL),
-            Version.filePath());
+    public static Version getVersion(SavedDataStorage storage, Path worldRoot) {
+        return SavedDataCodecs.getOrCreate(storage, Version.type(),
+            worldRoot.resolve("data").resolve(Version.filePath() + ".dat"));
     }
 
     public static void clearLegacyFiles() {
@@ -186,7 +197,8 @@ public class TrainerBattleMemory extends SavedData {
 
     public static void migrate(MinecraftServer server, TrainerManager tm) {
         var dds = server.overworld().getDataStorage();
-        var ver = getVersion(dds);
+        var worldRoot = server.getWorldPath(LevelResource.ROOT);
+        var ver = getVersion(dds, worldRoot);
         
         if(ver.isOutdated()) {
             var cache = new HashMap<String, TrainerBattleMemory>();
@@ -196,7 +208,8 @@ public class TrainerBattleMemory extends SavedData {
                 // migration from different version (groups)
                 if(ver.groups > 0) {
                     var path = TrainerBattleMemory.filePath(tid, ver);
-                    var oldTbm = dds.get(new Factory<>(() -> { throw new IllegalStateException("nope"); }, TrainerBattleMemory::of, DataFixTypes.LEVEL), path);
+                    var oldTbm = SavedDataCodecs.readLegacy(dds,
+                        worldRoot.resolve("data").resolve(path + ".dat"), type(path));
 
                     if(oldTbm != null) {
                         oldTbm.defeatedBy.forEach((tid2, defeatedBy) -> {
@@ -207,13 +220,13 @@ public class TrainerBattleMemory extends SavedData {
                         });
 
                         oldPaths.add(path);
-                        dds.set(path, null);
                     }
                 }
 
                 // migration from legacy format
                 var path = TrainerBattleMemoryLegacy.filePath(tid);
-                var legTbm = dds.get(new Factory<>(() -> { throw new IllegalStateException("nope"); }, TrainerBattleMemoryLegacy::of, DataFixTypes.LEVEL), path);
+                var legTbm = SavedDataCodecs.readLegacy(dds,
+                    worldRoot.resolve("data").resolve(path + ".dat"), TrainerBattleMemoryLegacy.type());
 
                 if(legTbm != null) {
                     ModCommon.LOG.info(String.format("migrating trainer data: legacy -> v%02d, %s", GROUPS, tid));
@@ -221,12 +234,10 @@ public class TrainerBattleMemory extends SavedData {
                     newTbm.defeatedBy.put(tid, legTbm.defeatedBy);
                     newTbm.setDirty();
                     oldPaths.add(path);
-                    dds.set(path, null);
                 }
             });
 
-            cache.forEach((path, tbm) -> dds.set(path, tbm));
-            oldPaths.removeAll(cache.keySet());
+            cache.forEach((path, tbm) -> dds.set(type(path), tbm));
             oldPaths.forEach(path -> LEGACY_FILES.add(Paths.get(server.getWorldPath(LevelResource.ROOT).toString(), "data", path + ".dat").toFile()));
             ver.update();
         }

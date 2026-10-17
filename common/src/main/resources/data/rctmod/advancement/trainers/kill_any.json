@@ -2,19 +2,21 @@
   "criteria": {
     "kill_trainer": {
       "conditions": {
-        "count": null,
         "entity": {
-          "type": "rctmod:trainer"
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "rctmod:trainer"
+          }
         },
         "trainer_ids": [],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "minecraft:player_killed_entity"
     }
   },
   "display": {
     "announce_to_chat": false,
-    "background": null,
     "description": {
       "translate": "advancements.rctmod.kill_any.description"
     },

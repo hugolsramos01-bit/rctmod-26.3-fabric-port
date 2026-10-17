@@ -3,20 +3,16 @@
     "defeat_battleground_vega": {
       "conditions": {
         "count": 1,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [
           "battleground_vega_05f3"
         ],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "rctmod:defeat_count"
     }
   },
   "display": {
     "announce_to_chat": false,
-    "background": null,
     "description": {
       "translate": "advancements.rctmod.defeat_battleground_vega.description"
     },

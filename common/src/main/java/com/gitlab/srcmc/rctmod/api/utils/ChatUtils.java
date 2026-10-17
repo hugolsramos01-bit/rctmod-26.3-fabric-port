@@ -42,6 +42,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.OutgoingChatMessage;
 import net.minecraft.network.chat.PlayerChatMessage;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.server.permissions.Permissions;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
@@ -75,7 +80,9 @@ public final class ChatUtils {
                         if((config.showMessagesAsSpeechBubble() && trainerMob.addMessage(text.getTranslatable()) || (!config.showMessagesAsSpeechBubble() && config.showMessagesInChat()))) {
                             if(config.showMessagesInChat()) {
                                 var message = PlayerChatMessage.system("").withUnsignedContent(text.getComponent());
-                                target.createCommandSourceStack().sendChatMessage(OutgoingChatMessage.create(message), false, ChatType.bind(ChatType.CHAT, source));
+                                if(target instanceof ServerPlayer player) {
+                                    player.createCommandSourceStack().sendChatMessage(OutgoingChatMessage.create(message), false, ChatType.bind(ChatType.CHAT, source));
+                                }
                             }
                         }
                     }
@@ -93,54 +100,57 @@ public final class ChatUtils {
 
     public static void replyRaw(LivingEntity source, Player target, Text text, Object... args) {
         var message = PlayerChatMessage.system("").withUnsignedContent(text.getComponent(args));
-        target.createCommandSourceStack().sendChatMessage(OutgoingChatMessage.create(message), false, ChatType.bind(ChatType.CHAT, source));
+        if(target instanceof ServerPlayer player) {
+            player.createCommandSourceStack().sendChatMessage(OutgoingChatMessage.create(message), false, ChatType.bind(ChatType.CHAT, source));
+        }
     }
 
     public static void sendMessage(Player target, Text text, Object... args) {
-        target.createCommandSourceStack().sendSystemMessage(text.getComponent(args));
+        target.sendSystemMessage(text.getComponent(args));
     }
 
     public static void broadcastMessage(MinecraftServer server, Text text, int opLevel, Object... args) {
         server.getPlayerList().getPlayers().stream()
-            .filter(pl -> pl.hasPermissions(opLevel))
+            .filter(pl -> hasPermissionLevel(pl.permissions(), opLevel))
             .forEach(pl -> sendMessage(pl, text, args));
     }
 
     public static void sendError(Player target, Text text, Object... args) {
-        target.createCommandSourceStack().sendSystemMessage(text.getComponent(args).withStyle(ChatFormatting.RED));
+        target.sendSystemMessage(text.getComponent(args).withStyle(ChatFormatting.RED));
     }
 
     public static void broadcastError(MinecraftServer server, Text text, int opLevel, Object... args) {
         server.getPlayerList().getPlayers().stream()
-            .filter(pl -> pl.hasPermissions(opLevel))
+            .filter(pl -> hasPermissionLevel(pl.permissions(), opLevel))
             .forEach(pl -> sendError(pl, text, args));
     }
 
     public static void sendTitle(Player target, Text title, Text subtitle, Object... args) {
-        try {
-            var cs = target.createCommandSourceStack().withPermission(2).withSuppressedOutput();
-
+        if(target instanceof ServerPlayer player) {
             if(subtitle != null && !subtitle.isEmpty()) {
-                cs.dispatcher().execute(String.format("title @s subtitle %s", Component.Serializer.toJson(subtitle.getComponent(args).withStyle(ChatFormatting.ITALIC), target.registryAccess())), cs);
+                player.connection.send(new ClientboundSetSubtitleTextPacket(subtitle.getComponent(args).withStyle(ChatFormatting.ITALIC)));
             }
 
             if(title == null) {
                 title = Text.empty();
             }
             
-            cs.dispatcher().execute(String.format("title @s title %s", Component.Serializer.toJson(title.getComponent(args), target.registryAccess())), cs);
-        } catch(CommandSyntaxException e) {
-            ModCommon.LOG.error(e.getMessage(), e);
+            player.connection.send(new ClientboundSetTitleTextPacket(title.getComponent(args)));
         }
     }
 
     public static void sendActionbar(Player target, Text message, Object... args) {
-        try {
-            var cs = target.createCommandSourceStack().withPermission(2).withSuppressedOutput();
-            cs.dispatcher().execute(String.format("title @s actionbar %s", Component.Serializer.toJson(message.getComponent(args), target.registryAccess())), cs);
-        } catch(CommandSyntaxException e) {
-            ModCommon.LOG.error(e.getMessage(), e);
-        }
+        target.sendOverlayMessage(message.getComponent(args));
+    }
+
+    private static boolean hasPermissionLevel(PermissionSet permissions, int level) {
+        return switch(level) {
+            case 0 -> true;
+            case 1 -> permissions.hasPermission(Permissions.COMMANDS_MODERATOR);
+            case 2 -> permissions.hasPermission(Permissions.COMMANDS_GAMEMASTER);
+            case 3 -> permissions.hasPermission(Permissions.COMMANDS_ADMIN);
+            default -> permissions.hasPermission(Permissions.COMMANDS_OWNER);
+        };
     }
 
     private ChatUtils() {}

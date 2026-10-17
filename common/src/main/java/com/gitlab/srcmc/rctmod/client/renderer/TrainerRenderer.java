@@ -1,28 +1,9 @@
 /*
  * This file is part of Radical Cobblemon Trainers.
  * Copyright (c) 2026, HDainester, All rights reserved.
- * 
+ *
  * Radical Cobblemon Trainers can be redistributed and/or modified under the terms of the
  * Mod Community License (MCOML).
- * 
- * In short, you may share or modify the source code as you wish, as long as the
- * work stays under this license, and if you have modified the code, you must:
- * 
- *   (a) state your changes if you don't use an SVC like Git
- *   (b) list the original authors (as listed in the copyright at the top of
- *       this license)
- * 
- * When sharing binaries, you must adhere to a few more rules. Either:
- * 
- *   (a) your derivative work differs sufficiently from the original or
- *   (b) you have received written permission from all Project Owners
- * 
- * Radical Cobblemon Trainers is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE. See the MCOML for more details.
- * 
- * You should have received a copy of the MCOML along with Radical Cobblemon Trainers.
- * If not, see <https://gitlab.com/srcmc/mcoml/-/blob/main/v1/license.txt>.
  */
 package com.gitlab.srcmc.rctmod.client.renderer;
 
@@ -30,36 +11,65 @@ import com.gitlab.srcmc.rctmod.client.ModClient;
 import com.gitlab.srcmc.rctmod.world.entities.TrainerMob;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayers;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.ArmorModelSet;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.resources.Identifier;
 
-public class TrainerRenderer extends HumanoidMobRenderer<TrainerMob, PlayerModel<TrainerMob>> {
-    private final ResourceLocation FALLBACK_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");
+public class TrainerRenderer extends HumanoidMobRenderer<TrainerMob, TrainerRenderer.TrainerRenderState, TrainerModel> {
+    private static final Identifier FALLBACK_TEXTURE = Identifier.withDefaultNamespace("textures/entity/player/wide/steve.png");
 
-    public TrainerRenderer(EntityRendererProvider.Context pContext) {
-        super(pContext, new PlayerModel<>(pContext.bakeLayer(ModelLayers.PLAYER), false), 1f);
-        
-        this.addLayer(
-            new HumanoidArmorLayer<>(this,
-                new HumanoidModel<>(pContext.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR)),
-                new HumanoidModel<>(pContext.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR)),
-                pContext.getModelManager()
-            ));
+    public TrainerRenderer(EntityRendererProvider.Context context) {
+        super(context, new TrainerModel(context.bakeLayer(ModelLayers.PLAYER)), 0.4f);
+        ArmorModelSet<HumanoidModel<TrainerRenderState>> armorModels = ArmorModelSet.bake(
+            ModelLayers.PLAYER_ARMOR,
+            context.getModelSet(),
+            part -> new HumanoidModel<TrainerRenderState>(part));
+        this.addLayer(new HumanoidArmorLayer<TrainerRenderState, TrainerModel, HumanoidModel<TrainerRenderState>>(
+            this, armorModels, context.getEquipmentRenderer()));
     }
 
     @Override
-    public ResourceLocation getTextureLocation(TrainerMob mob) {
-        return ModClient.RESOURCE_MANAGER.findResource(mob.getTrainerId(), "textures").orElse(FALLBACK_TEXTURE);
+    public TrainerRenderState createRenderState() {
+        return new TrainerRenderState();
     }
 
     @Override
-    public void render(TrainerMob pEntity, float pEntityYaw, float pPartialTicks, PoseStack pPoseStack, MultiBufferSource pBuffer, int pPackedLight) {
-        super.render(pEntity, pEntityYaw, pPartialTicks, pPoseStack, pBuffer, pPackedLight);
-        SpeechBubbleRenderHelper.render(pEntity, pEntity.getActiveMessage(), pPoseStack, pBuffer, pPackedLight);
+    protected float getShadowRadius(TrainerRenderState state) {
+        return state.boundingBoxWidth / 1.5f;
+    }
+
+    @Override
+    public void extractRenderState(TrainerMob mob, TrainerRenderState state, float partialTick) {
+        super.extractRenderState(mob, state, partialTick);
+        state.texture = ModClient.RESOURCE_MANAGER.findResource(mob.getTrainerId(), "textures").orElse(FALLBACK_TEXTURE);
+        state.speechBubble = mob.getActiveMessage() == null ? null : mob.getActiveMessage().bubble(mob, this.getFont());
+    }
+
+    @Override
+    public Identifier getTextureLocation(TrainerRenderState state) {
+        return state.texture;
+    }
+
+    @Override
+    public void submit(TrainerRenderState state, PoseStack poseStack, SubmitNodeCollector collector, net.minecraft.client.renderer.state.level.CameraRenderState cameraState) {
+        super.submit(state, poseStack, collector, cameraState);
+        SpeechBubbleRenderHelper.submit(state.speechBubble, state, poseStack, collector, cameraState);
+    }
+
+    /** Render-state payload kept with the frame snapshot, rather than read during submit. */
+    public static class TrainerRenderState extends HumanoidRenderState {
+        public boolean showHat = true;
+        public boolean showJacket = true;
+        public boolean showLeftPants = true;
+        public boolean showRightPants = true;
+        public boolean showLeftSleeve = true;
+        public boolean showRightSleeve = true;
+        public Identifier texture = FALLBACK_TEXTURE;
+        public TrainerMob.Message.SpeechBubble speechBubble;
     }
 }

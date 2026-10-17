@@ -60,10 +60,9 @@ public class SavedMap<K, V, U> extends SavedData implements Map<K, V> {
 
     public void load(CompoundTag tag) {
         this.clear();
-        tag.getAllKeys().forEach(key -> this.put(this.tagToKey.apply(key), this.tagToValue.apply(this.tagSupplier.apply(tag).apply(key))));
+        tag.keySet().forEach(key -> this.put(this.tagToKey.apply(key), this.tagToValue.apply(this.tagSupplier.apply(tag).apply(key))));
     }
 
-    @Override
     public CompoundTag save(CompoundTag tag, Provider provider) {
         for(var entry : this.map.entrySet()) {
             this.tagConsumer.apply(tag).accept(this.keyToTag.apply(entry.getKey()), this.valueToTag.apply(entry.getValue()));

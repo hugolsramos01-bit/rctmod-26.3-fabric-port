@@ -3,32 +3,35 @@
     {
       "rolls": {
         "min": 1,
-        "max": 1
+        "max": 1,
+        "type": "minecraft:uniform"
       },
       "entries": [
         {
           "type": "minecraft:item",
           "name": "cobblemon:calcium",
-          "functions": [
+          "modifier": [
             {
-              "function": "minecraft:set_count",
               "count": {
                 "min": 1,
-                "max": 2
-              }
+                "max": 2,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
             }
           ]
         },
         {
           "type": "minecraft:item",
           "name": "cobblemon:carbos",
-          "functions": [
+          "modifier": [
             {
-              "function": "minecraft:set_count",
               "count": {
                 "min": 1,
-                "max": 2
-              }
+                "max": 2,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
             }
           ]
         },
@@ -43,122 +46,126 @@
         {
           "type": "minecraft:item",
           "name": "cobblemon:exp_candy_s",
-          "functions": [
+          "modifier": [
             {
-              "function": "minecraft:set_count",
               "count": {
                 "min": 1,
-                "max": 2
-              }
+                "max": 2,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
             }
           ]
         },
         {
           "type": "minecraft:item",
           "name": "cobblemon:fine_remedy",
-          "functions": [
+          "condition": {
+            "range": {
+              "min": 16,
+              "max": 37
+            },
+            "type": "rctmod:level_range"
+          },
+          "modifier": [
             {
-              "function": "minecraft:set_count",
               "count": {
                 "min": 1,
-                "max": 2
-              }
-            }
-          ],
-          "conditions": [
-            {
-              "condition": "rctmod:level_range",
-              "range": {
-                "min": 16,
-                "max": 37
-              }
+                "max": 2,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
             }
           ]
         },
         {
           "type": "minecraft:item",
           "name": "cobblemon:hp_up",
-          "functions": [
+          "modifier": [
             {
-              "function": "minecraft:set_count",
               "count": {
                 "min": 1,
-                "max": 2
-              }
+                "max": 2,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
             }
           ]
         },
         {
           "type": "minecraft:item",
           "name": "cobblemon:hyper_potion",
-          "functions": [
+          "condition": {
+            "range": {
+              "min": 38,
+              "max": 100
+            },
+            "type": "rctmod:level_range"
+          },
+          "modifier": [
             {
-              "function": "minecraft:set_count",
               "count": {
                 "min": 1,
-                "max": 2
-              }
-            }
-          ],
-          "conditions": [
-            {
-              "condition": "rctmod:level_range",
-              "range": {
-                "min": 38,
-                "max": 100
-              }
+                "max": 2,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
             }
           ]
         },
         {
           "type": "minecraft:item",
           "name": "cobblemon:iron",
-          "functions": [
+          "modifier": [
             {
-              "function": "minecraft:set_count",
               "count": {
                 "min": 1,
-                "max": 2
-              }
+                "max": 2,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
             }
           ]
         },
         {
           "type": "minecraft:item",
           "name": "cobblemon:medicinal_brew",
-          "functions": [
+          "modifier": [
             {
-              "function": "minecraft:set_count",
               "count": {
                 "min": 1,
-                "max": 2
-              }
+                "max": 2,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
             }
           ]
         },
         {
           "type": "minecraft:item",
           "name": "cobblemon:protein",
-          "functions": [
+          "modifier": [
             {
-              "function": "minecraft:set_count",
               "count": {
                 "min": 1,
-                "max": 2
-              }
+                "max": 2,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
             }
           ]
         },
         {
           "type": "minecraft:item",
           "name": "cobblemon:zinc",
-          "functions": [
+          "modifier": [
             {
-              "function": "minecraft:set_count",
               "count": {
                 "min": 1,
-                "max": 2
-              }
+                "max": 2,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
             }
           ]
         }

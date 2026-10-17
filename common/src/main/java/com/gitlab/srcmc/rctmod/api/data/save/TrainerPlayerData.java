@@ -31,6 +31,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.lang.ref.WeakReference;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
 import com.gitlab.srcmc.rctapi.api.util.Text;
@@ -44,16 +46,30 @@ import com.gitlab.srcmc.rctmod.api.utils.LevelUtils;
 
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.saveddata.SavedData;
 
 public class TrainerPlayerData extends SavedData {
+    private static final Map<String, TypeEntry> TYPES = new ConcurrentHashMap<>();
     private Set<String> defeatedTrainerIds = new HashSet<>();
     private Map<String, Integer> completedSeries = new HashMap<>();
     private String currentSeries = "";
     private String previousSeries = "";
     private Player player;
     private boolean currentSeriesCompleted;
+
+    public static SavedDataType<TrainerPlayerData> type(Player player) {
+        var fileName = filePath(player);
+        var entry = TYPES.computeIfAbsent(fileName, name -> {
+            var builder = new Builder(player);
+            var type = SavedDataCodecs.type(name, builder::create,
+                SavedDataCodecs.codec(tag -> builder.of(tag, null), data -> data.save(new CompoundTag(), null)));
+            return new TypeEntry(type, builder);
+        });
+        entry.builder.player = new WeakReference<>(player);
+        return entry.type;
+    }
 
     public TrainerPlayerData(Player player) {
         this.player = player;
@@ -291,7 +307,6 @@ public class TrainerPlayerData extends SavedData {
         RCTMod.getInstance().getTrainerManager().requiresUpdate(this.player);
     }
 
-    @Override
     public CompoundTag save(CompoundTag compoundTag, Provider provider) {
         byte b = 0;
         var progressDefeats = new CompoundTag();
@@ -320,54 +335,64 @@ public class TrainerPlayerData extends SavedData {
     }
 
     public static class Builder {
-        private Player player;
+        private volatile WeakReference<Player> player;
 
         public Builder(Player player) {
-            this.player = player;
+            this.player = new WeakReference<>(player);
+        }
+
+        private Player player() {
+            var player = this.player.get();
+            if(player == null) {
+                throw new IllegalStateException("TrainerPlayerData codec used without an active player");
+            }
+            return player;
         }
 
         public TrainerPlayerData create() {
-            var tpd = new TrainerPlayerData(this.player);
+            var player = this.player();
+            var tpd = new TrainerPlayerData(player);
             tpd.setCurrentSeries(RCTMod.getInstance().getServerConfig().initialSeries());
             return tpd;
         }
 
         public TrainerPlayerData of(CompoundTag tag, Provider provider) {
-            var tpd = new TrainerPlayerData(this.player);
+            var player = this.player();
+            var tpd = new TrainerPlayerData(player);
             var tm = RCTMod.getInstance().getTrainerManager();
 
             if(tag.contains("currentSeries")) {
-                tpd.setCurrentSeries(tag.getString("currentSeries"));
+                tpd.setCurrentSeries(tag.getStringOr("currentSeries", ""));
             } else {
                 // pre 0.14 -> assign to radicalred series
                 tpd.setCurrentSeries("radicalred");
             }
 
             if(tag.contains("previousSeries")) {
-                tpd.previousSeries = tag.getString("previousSeries");
+                tpd.previousSeries = tag.getStringOr("previousSeries", "");
             } else {
                 tpd.previousSeries = "";
             }
 
             if(tag.contains("completedSeries")) {
-                var seriesTag = tag.getCompound("completedSeries");
-                seriesTag.getAllKeys().forEach(s -> tpd.setSeriesCompletion(s, seriesTag.getInt(s)));
+                var seriesTag = tag.getCompoundOrEmpty("completedSeries");
+                seriesTag.keySet().forEach(s -> tpd.setSeriesCompletion(s, seriesTag.getIntOr(s, 0)));
             }
 
             if(tag.contains("currentSeriesCompleted")) {
-                tpd.currentSeriesCompleted = tag.getBoolean("currentSeriesCompleted");
+                tpd.currentSeriesCompleted = tag.getBooleanOr("currentSeriesCompleted", false);
             }
 
             if(!tpd.currentSeries.isEmpty()) {
                 if(tag.contains("progressDefeats")) {
-                    tag.getCompound("progressDefeats").getAllKeys().forEach(tid -> tpd.addProgressDefeat(tid, true));
+                    tag.getCompoundOrEmpty("progressDefeats").keySet().forEach(tid -> tpd.addProgressDefeat(tid, true));
                 } else {
                     // legacy support (< 0.14): derive progress defeats from trainer defeat counts
-                    var level = this.player.getServer().overworld();
+                    var level = player.level().getServer().overworld();
                     
                     tm.getAllData()
                         .map(entry -> entry.getKey())
-                        .filter(tid -> tm.getBattleMemory(level, tid).getDefeatByCount(tid, this.player) > 0)
+                        .filter(tid -> tm.getBattleMemory(level, tid).getDefeatByCount(tid, player) > 0)
                         .forEach(tid -> tpd.addProgressDefeat(tid, true));
                 }
             }
@@ -375,6 +400,8 @@ public class TrainerPlayerData extends SavedData {
             return tpd;
         }
     }
+
+    private record TypeEntry(SavedDataType<TrainerPlayerData> type, Builder builder) { }
 
     public static String filePath(Player player) {
         return String.format("%s.player.%s.stat", ModCommon.MOD_ID, player.getUUID().toString());

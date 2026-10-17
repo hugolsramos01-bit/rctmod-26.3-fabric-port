@@ -29,6 +29,7 @@ package com.gitlab.srcmc.rctmod.commands;
 import java.io.ByteArrayOutputStream;
 import java.net.MalformedURLException;
 import java.net.URISyntaxException;
+import java.net.URI;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
@@ -73,6 +74,7 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.entity.player.Player;
 
 public final class PlayerCommands {
@@ -82,7 +84,7 @@ public final class PlayerCommands {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal(ModCommon.MOD_ID)
-            .requires(css -> css.hasPermission(1))
+            .requires(css -> css.permissions().hasPermission(Permissions.COMMANDS_MODERATOR))
             .then(Commands.literal("player")
                 .then(Commands.literal("get")
                     .then(Commands.literal("luck")
@@ -128,7 +130,7 @@ public final class PlayerCommands {
                             .then(Commands.argument("target", EntityArgument.player())
                                 .executes(PlayerCommands::player_get_type_defeats_target)))))
                 .then(Commands.literal("add")
-                    .requires(css -> css.hasPermission(2))
+                    .requires(css -> css.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                     .then(Commands.literal("progress")
                         .then(Commands.literal("before")
                             .then(RequiredArgumentBuilder.<CommandSourceStack, String>argument("trainerId", StringArgumentType.string())
@@ -148,7 +150,7 @@ public final class PlayerCommands {
                                     .suggests(SuggestionUtils::get_progress_trainer_suggestions)
                                     .executes(PlayerCommands::player_add_progress_targets_after))))))
                 .then(Commands.literal("set")
-                    .requires(css -> css.hasPermission(2))
+                    .requires(css -> css.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                     .then(Commands.literal("series")
                         .then(Commands.argument("seriesId", TokenArgumentType.token())
                             .suggests(SuggestionUtils::get_series_suggestions)
@@ -363,7 +365,7 @@ public final class PlayerCommands {
                     prevThread.join();
                 }
                 
-                player.getServer().execute(() -> context.getSource().sendSystemMessage(Component.translatable(LangKeys.COMMANDS_FEEDBACK_GENERATING_GRAPH)));
+                player.level().getServer().execute(() -> context.getSource().sendSystemMessage(Component.translatable(LangKeys.COMMANDS_FEEDBACK_GENERATING_GRAPH)));
 
                 var subGraph = includeDefeated
                     ? graph.getRemaining(includeOptionals, includeSingles)
@@ -376,19 +378,19 @@ public final class PlayerCommands {
                         ImageIO.write(img, "png", buf);
                         var pngBytes = buf.toByteArray();
                         var pngPls = BatchedPayloads.FILE_DOWNLOAD.payloads(new FileData(getPath(player, tpd, "png"), pngBytes));
-                        player.getServer().execute(() -> Stream.of(pngPls).forEach(p -> NetworkManager.sendToPlayer((ServerPlayer)player, p)));
+                        player.level().getServer().execute(() -> Stream.of(pngPls).forEach(p -> NetworkManager.sendToPlayer((ServerPlayer)player, p)));
                         break;
                     case SVG:
                         var docs = GraphUtils.generateSVG(PlayerState.get(player), subGraph, tpd.getCurrentSeries(), true);
                         var svgBytes = mxXmlUtils.getXml(docs).getBytes();
                         var svgPls = BatchedPayloads.FILE_DOWNLOAD.payloads(new FileData(getPath(player, tpd, "svg"), svgBytes));
-                        player.getServer().execute(() -> Stream.of(svgPls).forEach(p -> NetworkManager.sendToPlayer((ServerPlayer)player, p)));
+                        player.level().getServer().execute(() -> Stream.of(svgPls).forEach(p -> NetworkManager.sendToPlayer((ServerPlayer)player, p)));
                         break;
                     default: // UML
                         try  {
                             var uri = GraphUtils.generate((ServerPlayer)player, subGraph, Format.UML, true);
             
-                            player.getServer().execute(() -> {
+                            player.level().getServer().execute(() -> {
                                 try {
                                     var url = uri.toURL();
 
@@ -396,8 +398,8 @@ public final class PlayerCommands {
                                         .append(Component.literal(" "))
                                         .append(Component.literal(uri.getPath()).setStyle(Style.EMPTY
                                             .applyFormats(ChatFormatting.UNDERLINE, ChatFormatting.GREEN)
-                                            .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable(LangKeys.COMMANDS_FEEDBACK_CLICK_LINK)))
-                                            .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, url.toString())))), false);
+                                            .withHoverEvent(new HoverEvent.ShowText(Component.translatable(LangKeys.COMMANDS_FEEDBACK_CLICK_LINK)))
+                                            .withClickEvent(new ClickEvent.OpenUrl(URI.create(url.toString()))))), false);
                                 } catch(MalformedURLException | IllegalArgumentException e) {
                                     ModCommon.LOG.error(e.getMessage(), e);
                                     context.getSource().sendFailure(Component.literal(e.getMessage()));
@@ -421,9 +423,9 @@ public final class PlayerCommands {
                     }
                 }
 
-                player.getServer().execute(() -> context.getSource().sendFailure(Component.translatable(LangKeys.COMMANDS_ERRORS_DOWNLOAD_INTERRUPTED)));
+                player.level().getServer().execute(() -> context.getSource().sendFailure(Component.translatable(LangKeys.COMMANDS_ERRORS_DOWNLOAD_INTERRUPTED)));
             } catch(Exception e) {
-                player.getServer().execute(() -> {
+                player.level().getServer().execute(() -> {
                     ModCommon.LOG.error(e.getMessage(), e);
                     context.getSource().sendFailure(Component.literal(e.getMessage()));
                 });

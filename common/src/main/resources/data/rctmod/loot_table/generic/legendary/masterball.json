@@ -3,19 +3,18 @@
     {
       "rolls": {
         "min": 1,
-        "max": 1
+        "max": 1,
+        "type": "minecraft:uniform"
       },
       "entries": [
         {
           "type": "minecraft:item",
           "name": "cobblemon:master_ball",
-          "conditions": [
-            {
-              "condition": "rctmod:defeat_count",
-              "comparator": "==",
-              "count": 1
-            }
-          ]
+          "condition": {
+            "comparator": "==",
+            "count": 1,
+            "type": "rctmod:defeat_count"
+          }
         }
       ]
     }

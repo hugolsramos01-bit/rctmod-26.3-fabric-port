@@ -1,16 +1,17 @@
 {
   "required": true,
   "minVersion": "0.8.3",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "package": "${group_id}.${mod_id}.mixins",
-  "refmap": "${mod_id}.refmap.json",
   "mixins": [
-    "client.ItemRendererMixin",
-    "client.GlyphRenderTypesMixin",
     "MerchantResultSlotMixin",
     "DefendOwnerSensorMixin"
   ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "client": [
+    "client.ItemRendererMixin",
+    "client.GlyphRenderTypesMixin"
+  ]
 }

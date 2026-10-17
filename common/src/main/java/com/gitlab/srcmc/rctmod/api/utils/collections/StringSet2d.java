@@ -44,6 +44,6 @@ public class StringSet2d extends HashSet<Set<String>> {
     }
 
     public static Collection2dDeserializer<String, Set<String>, StringSet2d> createDeserializer() {
-        return new Collection2dDeserializer<>(HashSet<String>::new, StringSet2d::new);
+        return new Collection2dDeserializer<>(String.class, HashSet<String>::new, StringSet2d::new);
     }
 }

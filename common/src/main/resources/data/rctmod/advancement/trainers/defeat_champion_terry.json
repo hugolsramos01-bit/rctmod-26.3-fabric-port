@@ -3,22 +3,18 @@
     "defeat_champion_terry": {
       "conditions": {
         "count": 1,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [
           "champion_terry_01b8",
           "champion_terry_01b7",
           "champion_terry_01b6"
         ],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "rctmod:defeat_count"
     }
   },
   "display": {
     "announce_to_chat": true,
-    "background": null,
     "description": {
       "translate": "advancements.rctmod.defeat_champion_terry.description"
     },

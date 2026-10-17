@@ -30,26 +30,27 @@ import java.util.function.Consumer;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractScrollWidget;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractScrollArea;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.Mth;
 
-public abstract class TrainerDataWidget extends AbstractScrollWidget implements IPaginated {
+public abstract class TrainerDataWidget extends AbstractScrollArea implements IPaginated {
     public static final float INNER_SCALE = 0.65f;
     protected Font font;
 
     public TrainerDataWidget(int x, int y, int w, int h, Font font) {
-        super(x, y, w, h, Component.empty());
+        super(x, y, w, h, Component.empty(), AbstractScrollArea.defaultSettings(9));
         this.font = font;
     }
 
     public int getInnerPadding() {
-        return this.innerPadding();
+        return 4;
     }
 
     public double getScrollAmount() {
@@ -57,52 +58,65 @@ public abstract class TrainerDataWidget extends AbstractScrollWidget implements 
     }
 
     @Override
-    protected int getInnerHeight() {
-        return this.getHeight() - this.totalInnerPadding();
-    }
-
-    @Override
-    protected void renderContents(GuiGraphics guiGraphics, int x, int y, float f) {
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate((float) (this.getX() + this.innerPadding()), (float) (this.getY() + this.innerPadding()), 0.0F);
-        guiGraphics.pose().scale(INNER_SCALE, INNER_SCALE, 1f);
-        this.renderPage(guiGraphics, x, y, f);
-        guiGraphics.pose().popPose();
-    }
-
-    @Override
-    protected void renderBackground(GuiGraphics guiGraphics) {
-        if(this.visible) {
-            if(this.scrollbarVisible()) {
-                super.renderBackground(guiGraphics);
-            } else {
-                this.renderBorder(guiGraphics, this.getX(), this.getY(), this.getWidth(), this.getHeight());
-                this.renderFullScrollBar(guiGraphics);
-            }
+    public boolean isMouseOver(double mouseX, double mouseY) {
+        if(super.isMouseOver(mouseX, mouseY)) {
+            return true;
         }
-    }
 
-    private int getContentHeight() {
-        return this.getInnerHeight() + 4;
-    }
-
-    private int getScrollBarHeight() {
-        return Mth.clamp((int)((float)(this.height * this.height) / (float)this.getContentHeight()), 32, this.height);
-    }
-
-    private void renderFullScrollBar(GuiGraphics guiGraphics) {
-        int i = this.getScrollBarHeight();
-        int j = this.getX() + this.width;
-        int k = this.getX() + this.width + 8;
-        int l = this.getY() + this.height - i;
-        int m = l + i;
-        guiGraphics.fill(j, l, k, m, -8355712);
-        guiGraphics.fill(j, l, k - 1, m - 1, -4144960);
+        return this.isActive() && !this.scrollable()
+            && mouseX >= this.getRight() && mouseX < this.getRight() + 8
+            && mouseY >= this.getY() && mouseY < this.getBottom();
     }
 
     @Override
-    protected double scrollRate() {
-        return 9.0;
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if(this.updateScrolling(event)) {
+            return true;
+        }
+
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    protected int contentHeight() {
+        return this.getContentHeight();
+    }
+
+    protected int getContentHeight() {
+        // Include the same screen-space padding used when translating the content.
+        return (int)Math.ceil(this.innerContentHeight() * INNER_SCALE) + 2 * this.getInnerPadding();
+    }
+
+    protected int innerContentHeight() {
+        return this.getHeight() - 8;
+    }
+
+    @Override
+    public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+        if(this.scrollable()) {
+            guiGraphics.fill(this.getX(), this.getY(), this.getX() + this.getWidth(), this.getY() + this.getHeight(), 0x80000000);
+        }
+        guiGraphics.fill(this.getX(), this.getY(), this.getX() + this.getWidth(), this.getY() + 1, -8355712);
+        guiGraphics.fill(this.getX(), this.getY() + this.getHeight() - 1, this.getX() + this.getWidth(), this.getY() + this.getHeight(), -8355712);
+        guiGraphics.fill(this.getX(), this.getY(), this.getX() + 1, this.getY() + this.getHeight(), -8355712);
+        guiGraphics.fill(this.getX() + this.getWidth() - 1, this.getY(), this.getX() + this.getWidth(), this.getY() + this.getHeight(), -8355712);
+
+        guiGraphics.enableScissor(this.getX(), this.getY(), this.getX() + this.getWidth(), this.getY() + this.getHeight());
+        guiGraphics.pose().pushMatrix();
+        guiGraphics.pose().translate(this.getX() + getInnerPadding(), this.getY() + getInnerPadding() - (float)this.scrollAmount());
+        guiGraphics.pose().scale(INNER_SCALE, INNER_SCALE);
+        this.renderPage(guiGraphics, mouseX, mouseY, delta);
+        guiGraphics.pose().popMatrix();
+        guiGraphics.disableScissor();
+
+        if(this.scrollable()) {
+            this.extractScrollbar(guiGraphics, mouseX, mouseY);
+        } else {
+            int x = this.getX() + this.getWidth();
+            int y = this.getY();
+            guiGraphics.fill(x, y, x + 8, y + this.getHeight(), -8355712);
+            guiGraphics.fill(x, y, x + 7, y + this.getHeight() - 1, -4144960);
+        }
     }
 
     @Override
@@ -111,18 +125,18 @@ public abstract class TrainerDataWidget extends AbstractScrollWidget implements 
     }
 
     public double localX(double absX) {
-        return (absX - this.getX()) / INNER_SCALE - this.innerPadding();
+        return (absX - this.getX()) / INNER_SCALE - this.getInnerPadding();
     }
 
     public double localY(double absY) {
-        return (absY - this.getY() + this.scrollAmount()) / INNER_SCALE - this.innerPadding();
+        return (absY - this.getY() + this.scrollAmount()) / INNER_SCALE - this.getInnerPadding();
     }
 
     protected static<T> MutableComponent toComponent(T value) {
         return ((value instanceof MutableComponent c) ? c : Component.literal(String.valueOf(value))).withStyle(ChatFormatting.GREEN);
     }
 
-    protected abstract void renderPage(GuiGraphics guiGraphics, int x, int y, float f);
+    protected abstract void renderPage(GuiGraphicsExtractor guiGraphics, int x, int y, float f);
 
     public class HoverElement<T extends Renderable & GuiEventListener> implements Renderable {
         public final T element;
@@ -136,14 +150,14 @@ public abstract class TrainerDataWidget extends AbstractScrollWidget implements 
         }
 
         @Override
-        public void render(GuiGraphics guiGraphics, int x, int y, float f) {
+        public void extractRenderState(GuiGraphicsExtractor guiGraphics, int x, int y, float f) {
             if(this.element.isMouseOver(localX(x), localY(y))) {
                 this.onHoverStart.accept(this.element);
             } else {
                 this.onHoverEnd.accept(this.element);
             }
 
-            this.element.render(guiGraphics, x, y, f);
+            this.element.extractRenderState(guiGraphics, x, y, f);
         }
     }
 }

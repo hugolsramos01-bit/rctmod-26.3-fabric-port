@@ -31,10 +31,10 @@ import com.gitlab.srcmc.rctmod.ModCommon;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public record ClientActionPayload(Action action) implements CustomPacketPayload {
-    public static final CustomPacketPayload.Type<ClientActionPayload> TYPE = new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ModCommon.MOD_ID, "client_action"));
+    public static final CustomPacketPayload.Type<ClientActionPayload> TYPE = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, "client_action"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ClientActionPayload> CODEC = StreamCodec.of(
         (b, v) -> {

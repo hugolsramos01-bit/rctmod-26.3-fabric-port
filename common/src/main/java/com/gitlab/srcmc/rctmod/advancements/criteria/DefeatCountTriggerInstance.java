@@ -33,8 +33,9 @@ import com.gitlab.srcmc.rctmod.world.entities.TrainerMob;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
-import net.minecraft.advancements.critereon.ContextAwarePredicate;
-import net.minecraft.advancements.critereon.SimpleCriterionTrigger.SimpleInstance;
+import net.minecraft.advancements.triggers.SimpleCriterionTrigger.SimpleInstance;
+import net.minecraft.core.Holder;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 
 import net.minecraft.server.level.ServerPlayer;
 
@@ -50,7 +51,7 @@ public record DefeatCountTriggerInstance(List<String> trainerIds, String trainer
 
         if(!this.trainerType.isEmpty() && this.trainerType.equals(mobTr.getType().id())) {
             var trainers = tm.getAllData().filter(e -> e.getValue().getType().id().equals(this.trainerType));
-            var level = player.getServer().overworld();
+            var level = player.level().getServer().overworld();
 
             if(this.count >= 0) {
                 var it = trainers.iterator();
@@ -80,7 +81,7 @@ public record DefeatCountTriggerInstance(List<String> trainerIds, String trainer
     }
 
     @Override
-    public Optional<ContextAwarePredicate> player() {
+    public Optional<Holder<LootItemCondition>> player() {
         return Optional.empty();
     }
 

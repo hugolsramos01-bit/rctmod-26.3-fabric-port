@@ -1,17 +1,9 @@
 {
   "key": {
-    "B": {
-      "item": "minecraft:stone_bricks"
-    },
-    "D": {
-      "item": "minecraft:diamond"
-    },
-    "R": {
-      "item": "minecraft:redstone"
-    },
-    "S": {
-      "item": "minecraft:stone_brick_slab"
-    }
+    "B": "minecraft:stone_bricks",
+    "D": "minecraft:diamond",
+    "R": "minecraft:redstone",
+    "S": "minecraft:stone_brick_slab"
   },
   "pattern": [
     "BSB",

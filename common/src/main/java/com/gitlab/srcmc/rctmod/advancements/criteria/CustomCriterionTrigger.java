@@ -29,10 +29,12 @@ package com.gitlab.srcmc.rctmod.advancements.criteria;
 import java.util.Optional;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 
-import net.minecraft.advancements.critereon.ContextAwarePredicate;
-import net.minecraft.advancements.critereon.SimpleCriterionTrigger;
-import net.minecraft.advancements.critereon.SimpleCriterionTrigger.SimpleInstance;
+import net.minecraft.advancements.triggers.SimpleCriterionTrigger;
+import net.minecraft.advancements.triggers.SimpleCriterionTrigger.SimpleInstance;
+import net.minecraft.core.Holder;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import net.minecraft.server.level.ServerPlayer;
 
 public class CustomCriterionTrigger extends SimpleCriterionTrigger<Instance> {
@@ -47,10 +49,10 @@ public class CustomCriterionTrigger extends SimpleCriterionTrigger<Instance> {
 }
 
 class Instance implements SimpleInstance {
-    public static final Codec<Instance> CODEC = Codec.unit(new Instance());
+    public static final Codec<Instance> CODEC = MapCodec.unit(Instance::new).codec();
 
     @Override
-    public Optional<ContextAwarePredicate> player() {
+    public Optional<Holder<LootItemCondition>> player() {
         return Optional.empty();
     }
 }

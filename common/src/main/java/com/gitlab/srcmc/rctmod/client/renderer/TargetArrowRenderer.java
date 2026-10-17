@@ -31,8 +31,9 @@ import org.joml.Vector3f;
 
 import com.gitlab.srcmc.rctmod.world.items.TrainerCard;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
@@ -107,13 +108,12 @@ public class TargetArrowRenderer {
         }
     }
 
-    public void render(VertexConsumer buffer, PoseStack poseStack, boolean lefthand) {
+    public void render(SubmitNodeCollector collector, PoseStack poseStack, boolean lefthand, float partialTick) {
         if(this.activationTicks > 0) {
             var mc = Minecraft.getInstance();
-            var cam = mc.gameRenderer.getMainCamera();
+            var cam = mc.gameRenderer.mainCamera();
             
             if(cam.isInitialized()) {
-                var partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
                 var t = Math.min(this.activationTicks + partialTick, TICKS_TO_ACTIVATE)/TICKS_TO_ACTIVATE;
                 var ti = lefthand ? 0 : 1;
 
@@ -122,21 +122,32 @@ public class TargetArrowRenderer {
 
                 poseStack.pushPose();
                 poseStack.translate(TX[ti], TY[ti], TZ[ti]);
-                poseStack.mulPose(cam.rotation().difference(this.rotation[ti], this.rotation[ti]));
-                poseStack.mulPose(localY[ti].identity().rotateLocalY((float)Math.PI*(this.ticks + partialTick)/TICKS_TO_ACTIVATE));
+                poseStack.rotate(cam.rotation().difference(this.rotation[ti], this.rotation[ti]));
+                poseStack.rotate(localY[ti].identity().rotateLocalY((float)Math.PI*(this.ticks + partialTick)/TICKS_TO_ACTIVATE));
                 poseStack.scale(SX * t, (float)(SY + Math.sin((this.ticks + partialTick)/10)*0.01) * t, SZ * t);
-                poseStack.mulPose(localY[ti].identity().rotateLocalY((float)(Math.PI/4)));
-                var m = poseStack.last().pose();
-
-                for(int i = 0; i < PYRAMID_STRIP.length; i += 3) {
-                    buffer
-                        .addVertex(m, PYRAMID_STRIP[i], PYRAMID_STRIP[i + 1], PYRAMID_STRIP[i + 2])
-                        .setColor(PYRAMID_COLORS[i], PYRAMID_COLORS[i + 1], PYRAMID_COLORS[i + 2], PYRAMID_ALPHA * t);
+                poseStack.rotate(localY[ti].identity().rotateLocalY((float)(Math.PI/4)));
+                // A fan with three vertices is one face. Expand the old triangle strip so
+                // the 26.3 collector can submit it through its registered debug geometry pipeline.
+                for(int end = 2; end < PYRAMID_STRIP.length / 3; end++) {
+                    final int a = (end & 1) == 0 ? end - 2 : end - 1;
+                    final int b = (end & 1) == 0 ? end - 1 : end - 2;
+                    final int c = end;
+                    collector.submitCustomGeometry(poseStack, RenderTypes.debugTriangleFan(), (pose, vertices) -> {
+                        putVertex(vertices, pose, a, t);
+                        putVertex(vertices, pose, b, t);
+                        putVertex(vertices, pose, c, t);
+                    });
                 }
 
                 poseStack.popPose();
             }
         }
+    }
+
+    private static void putVertex(com.mojang.blaze3d.vertex.VertexConsumer vertices, PoseStack.Pose pose, int index, float scale) {
+        int offset = index * 3;
+        vertices.addVertex(pose, PYRAMID_STRIP[offset], PYRAMID_STRIP[offset + 1], PYRAMID_STRIP[offset + 2])
+            .setColor(PYRAMID_COLORS[index * 3], PYRAMID_COLORS[index * 3 + 1], PYRAMID_COLORS[index * 3 + 2], PYRAMID_ALPHA * scale);
     }
     
     public void setTarget(Entity source, Vec3 target, boolean otherDim) {

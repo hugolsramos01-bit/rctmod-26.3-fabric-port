@@ -46,14 +46,14 @@ import com.gitlab.srcmc.rctmod.world.entities.TrainerMob;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
+import com.mojang.serialization.Codec;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -90,46 +90,46 @@ public class TrainerSpawnerBlockEntity extends BlockEntity {
     }
 
     @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        this.setOwner(null);
+        super.preRemoveSideEffects(pos, state);
+    }
+
+    @Override
     public Packet<ClientGamePacketListener> getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider provider) {
-        var tag = super.getUpdateTag(provider);
-        this.saveAdditional(tag, provider);
-        return tag;
+        return this.saveCustomOnly(provider);
     }
 
     @Override
-    public void saveAdditional(CompoundTag tag, HolderLookup.Provider provider) {
-        super.saveAdditional(tag, provider);
+    public void saveAdditional(ValueOutput tag) {
+        super.saveAdditional(tag);
 
         if(this.ownerUUID != null) {
-            tag.putUUID("OwnerUUID", this.ownerUUID);
+            tag.store("OwnerUUID", net.minecraft.core.UUIDUtil.CODEC, this.ownerUUID);
         }
 
-        var tids = new ListTag();
-        tids.addAll(this.trainerIds.stream().map(StringTag::valueOf).toList());
-        tag.put("TrainerIds", tids);
+        tag.store("TrainerIds", Codec.STRING.listOf(), this.trainerIds.stream().toList());
     }
 
     @Override
-    public void loadAdditional(CompoundTag tag, HolderLookup.Provider provider) {
-        super.loadAdditional(tag, provider);
+    public void loadAdditional(ValueInput tag) {
+        super.loadAdditional(tag);
         this.trainerIds.clear();
-        this.ownerUUID = tag.contains("OwnerUUID") ? tag.getUUID("OwnerUUID") : null;
+        this.ownerUUID = tag.read("OwnerUUID", net.minecraft.core.UUIDUtil.CODEC).orElse(null);
 
-        // pre 0.15
-        if(tag.contains("renderItemKey")) {
-            var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(tag.getString("renderItemKey")));
+        if(tag.getString("renderItemKey").isPresent()) {
+            var item = BuiltInRegistries.ITEM.getValue(Identifier.parse(tag.getStringOr("renderItemKey", "minecraft:air")));
             this.addTrainerIdsFromItem(item.getDefaultInstance());
         }
 
-        if(tag.contains("TrainerIds")) {
-            this.trainerIds.addAll(tag.getCompound("TrainerIds").getAllKeys()); // 0.15.0 format (TODO: this can probably be removed on full release, 0.15.0 was short lived)
-            this.trainerIds.addAll(tag.getList("TrainerIds", Tag.TAG_STRING).stream().map(Tag::getAsString).toList());
-        }
+        tag.read("TrainerIds", Codec.either(Codec.STRING.listOf(), CompoundTag.CODEC))
+            .ifPresent(ids -> ids.ifLeft(this.trainerIds::addAll)
+                .ifRight(legacy -> this.trainerIds.addAll(legacy.keySet())));
 
         this.updateOwner();
         this.updateRenderItems();
@@ -153,12 +153,12 @@ public class TrainerSpawnerBlockEntity extends BlockEntity {
                 var renderItemKey = tm.getData(tid).getSignatureItem();
 
                 if(renderItemKey != null && !renderItemKey.isBlank()) {
-                    var rl = ResourceLocation.parse(renderItemKey);
+                    var rl = Identifier.parse(renderItemKey);
 
                     if(!BuiltInRegistries.ITEM.containsKey(rl)) {
                         ModCommon.LOG.warn(String.format("Invalid Trainer Spawner item for '%s': %s", tid, rl.toString()));
                     } else {
-                        var item = BuiltInRegistries.ITEM.get(rl);
+                        var item = BuiltInRegistries.ITEM.getValue(rl);
                         this.renderItems.add(item);
                     }
                 }
@@ -167,7 +167,7 @@ public class TrainerSpawnerBlockEntity extends BlockEntity {
     }
 
     private void syncToClients() {
-        if(this.level != null && !this.level.isClientSide) {
+        if(this.level != null && !this.level.isClientSide()) {
             this.level.sendBlockUpdated(this.getBlockPos(), this.getBlockState(), this.getBlockState(), Block.UPDATE_CLIENTS);
         }
     }
@@ -275,8 +275,8 @@ public class TrainerSpawnerBlockEntity extends BlockEntity {
     }
 
     private void attemptSpawn(Level level, BlockPos blockPos, BlockState blockState) {
-        var pos = blockPos.getCenter();
-        var nearest = level.getNearestPlayer(TargetingConditions.forNonCombat(), null, pos.x, pos.y, pos.z);
+        var pos = net.minecraft.world.phys.Vec3.atCenterOf(blockPos);
+        var nearest = level.getNearestPlayer(pos.x, pos.y, pos.z, this.maxPlayerDistance, entity -> entity instanceof net.minecraft.world.entity.player.Player player && player.canBeSeenByAnyone());
 
         if(nearest == null || nearest.distanceToSqr(pos) < Math.pow(this.minPlayerDistance, 2)/2) { // TODO: why divided by 2 again?
             return;
@@ -287,7 +287,7 @@ public class TrainerSpawnerBlockEntity extends BlockEntity {
         var trainerIds = new ArrayList<>(this.getTrainerIds());
         Collections.shuffle(trainerIds);
 
-        for(var player : level.getNearbyPlayers(TargetingConditions.forNonCombat(), null, this.aabb)) {
+        for(var player : level.getEntitiesOfClass(net.minecraft.world.entity.player.Player.class, this.aabb, player -> player.canBeSeenByAnyone())) {
             for(var trainerId : trainerIds) {
                 var m = spawner.attemptSpawnFor(player, trainerId, this.getBlockPos().above(), true, true, guaruantee, 1.0, 1.0);
 
@@ -302,10 +302,7 @@ public class TrainerSpawnerBlockEntity extends BlockEntity {
     private void scanForTrainerNearby(Level level) {
         var trainerIds = this.getTrainerIds();
 
-        level.getNearbyEntities(
-                TrainerMob.class,
-                TargetingConditions.forNonCombat(),
-                null, this.aabb).stream()
+        level.getEntitiesOfClass(TrainerMob.class, this.aabb, TrainerMob::canBeSeenByAnyone).stream()
             .filter(t -> trainerIds.contains(t.getTrainerId()))
             .filter(t -> t.getHomePos() == null || t.getRandom().nextDouble() < HOME_SWITCH_CHANCE)
             .findAny().ifPresent(t -> this.setOwner(t));

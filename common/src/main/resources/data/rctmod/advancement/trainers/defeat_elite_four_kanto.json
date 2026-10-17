@@ -3,63 +3,50 @@
     "defeat_elite_four_agatha": {
       "conditions": {
         "count": 1,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [
           "elite_four_agatha_0054",
           "elite_four_agatha_0053"
         ],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "rctmod:defeat_count"
     },
     "defeat_elite_four_bruno": {
       "conditions": {
         "count": 1,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [
           "elite_four_bruno_0051",
           "elite_four_bruno_0050"
         ],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "rctmod:defeat_count"
     },
     "defeat_elite_four_lance": {
       "conditions": {
         "count": 1,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [
           "elite_four_lance_0057",
           "elite_four_lance_0056"
         ],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "rctmod:defeat_count"
     },
     "defeat_elite_four_lorelei": {
       "conditions": {
         "count": 1,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [
           "elite_four_lorelei_004e",
           "elite_four_lorelei_004d"
         ],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "rctmod:defeat_count"
     }
   },
   "display": {
     "announce_to_chat": false,
-    "background": null,
     "description": {
       "translate": "advancements.rctmod.defeat_elite_four_kanto.description"
     },

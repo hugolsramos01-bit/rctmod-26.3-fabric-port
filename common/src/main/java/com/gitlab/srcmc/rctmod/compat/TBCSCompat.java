@@ -33,8 +33,6 @@ import java.util.function.Function;
 
 import com.gitlab.srcmc.rctapi.api.trainer.Trainer;
 import com.gitlab.srcmc.rctmod.ModCommon;
-import com.gitlab.srcmc.tbcs.commands.BattleEndCommand;
-import com.gitlab.srcmc.tbcs.commands.TBCSCommands;
 import com.google.gson.Gson;
 import com.google.gson.JsonDeserializationContext;
 import com.google.gson.JsonDeserializer;
@@ -49,13 +47,37 @@ import net.minecraft.world.entity.LivingEntity;
 public class TBCSCompat {
     private enum ModState {UNKNOWN, AVAILABLE, UNAVAILABLE};
     private static final String WIN_COMMANDS_CLASS = "com.gitlab.srcmc.tbcs.commands.BattleEndCommand$Map";
+    private static final String COMMANDS_CLASS = "com.gitlab.srcmc.tbcs.commands.TBCSCommands";
     private static final String TBCS_MOD_ID = "tbcs";
     private static final String TBCS_MIN_VERSION = "0.14.0-beta";
     private static ModState tbcsState = ModState.UNKNOWN;
 
     public static void registerWinCommands(Map<Integer, ?> map, MinecraftServer server, Map<Trainer, LivingEntity> trainerEntityMap, UUID battleId) {
-        if(isTBCSAvailable() && map instanceof BattleEndCommand.Map commands) {
-            TBCSCommands.getContext().registerWinCommands(ModCommon.RCT, server, trainerEntityMap, battleId, commands);
+        if(map == null || !isTBCSAvailable()) {
+            return;
+        }
+
+        try {
+            var commandsClass = Class.forName(COMMANDS_CLASS, true, TBCSCompat.class.getClassLoader());
+            var context = commandsClass.getMethod("getContext").invoke(null);
+            var winCommandsClass = Class.forName(WIN_COMMANDS_CLASS, false, TBCSCompat.class.getClassLoader());
+            if(!winCommandsClass.isInstance(map)) {
+                ModCommon.LOG.warn("TBCS win-command data was not decoded by its API; ignoring the optional commands.");
+                return;
+            }
+
+            var method = java.util.Arrays.stream(context.getClass().getMethods())
+                .filter(candidate -> candidate.getName().equals("registerWinCommands") && candidate.getParameterCount() == 5)
+                .filter(candidate -> candidate.getParameterTypes()[0].isInstance(ModCommon.RCT)
+                    && candidate.getParameterTypes()[1].isInstance(server)
+                    && candidate.getParameterTypes()[2].isInstance(trainerEntityMap)
+                    && candidate.getParameterTypes()[3].isInstance(battleId)
+                    && candidate.getParameterTypes()[4].isInstance(map))
+                .findFirst()
+                .orElseThrow(() -> new NoSuchMethodException("TBCS registerWinCommands API was not found"));
+            method.invoke(context, ModCommon.RCT, server, trainerEntityMap, battleId, map);
+        } catch (ReflectiveOperationException | LinkageError e) {
+            ModCommon.LOG.error("Failed to invoke optional TBCS trainer-win commands.", e);
         }
     }
     
@@ -64,6 +86,7 @@ public class TBCSCompat {
             if(Platform.isModLoaded(TBCS_MOD_ID) && semgte(Platform.getMod(TBCS_MOD_ID).getVersion(), TBCS_MIN_VERSION)) {
                 try {
                     Class.forName(WIN_COMMANDS_CLASS, false, TBCSCompat.class.getClassLoader());
+                    Class.forName(COMMANDS_CLASS, false, TBCSCompat.class.getClassLoader());
                     TBCSCompat.tbcsState = ModState.AVAILABLE;
                     return true;
                 } catch (ClassNotFoundException e) {
@@ -126,7 +149,18 @@ public class TBCSCompat {
 
         private void updateParser() {
             if(isTBCSAvailable()) {
-                this.parse = json -> BattleEndCommand.GSON.fromJson(json, BattleEndCommand.Map.class);
+                this.parse = json -> {
+                    try {
+                        var winCommandsClass = Class.forName(WIN_COMMANDS_CLASS, false, TBCSCompat.class.getClassLoader());
+                        var commandsClass = Class.forName("com.gitlab.srcmc.tbcs.commands.BattleEndCommand", false, TBCSCompat.class.getClassLoader());
+                        var gsonField = commandsClass.getField("GSON");
+                        var gson = (Gson) gsonField.get(null);
+                        return (Map<Integer, ?>) gson.fromJson(json, winCommandsClass);
+                    } catch (ReflectiveOperationException | LinkageError e) {
+                        ModCommon.LOG.error("Failed to decode optional TBCS trainer-win commands.", e);
+                        return Map.of();
+                    }
+                };
             } else {
                 var type = TypeToken.getParameterized(Map.class, Integer.class, TypeToken.getArray(Object.class).getType()).getType();
                 this.parse = json -> GSON.fromJson(json, type);

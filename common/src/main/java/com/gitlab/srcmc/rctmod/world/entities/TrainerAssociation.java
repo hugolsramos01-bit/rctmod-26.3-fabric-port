@@ -39,6 +39,8 @@ import java.util.stream.Stream;
 
 import com.cobblemon.mod.common.api.apricorn.Apricorn;
 import com.gitlab.srcmc.rctmod.ModRegistries.Items;
+import com.gitlab.srcmc.rctmod.ModCommon;
+import net.minecraft.resources.Identifier;
 import com.gitlab.srcmc.rctmod.api.RCTMod;
 import com.gitlab.srcmc.rctmod.api.data.pack.SeriesMetaData;
 import com.gitlab.srcmc.rctmod.api.service.SeriesManager;
@@ -51,12 +53,17 @@ import com.google.common.collect.Streams;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -64,7 +71,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.ai.village.poi.PoiManager.Occupancy;
-import net.minecraft.world.entity.npc.WanderingTrader;
+import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -101,7 +108,7 @@ public class TrainerAssociation extends WanderingTrader {
     private static final EntityType<TrainerAssociation> TYPE = EntityType.Builder
         .of(TrainerAssociation::new, MobCategory.MISC)
         .canSpawnFarFromPlayer()
-        .sized(0.6F, 1.95F).build("trainer_association");
+        .sized(0.6F, 1.95F).build(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, "trainer_association")));
 
     public static EntityType<TrainerAssociation> getEntityType() {
         return TYPE;
@@ -111,6 +118,7 @@ public class TrainerAssociation extends WanderingTrader {
         return Mob.createMobAttributes()
             .add(Attributes.MOVEMENT_SPEED, 0.5)
             .add(Attributes.FOLLOW_RANGE, 48.0)
+            .add(Attributes.TEMPT_RANGE)
             .add(Attributes.MAX_HEALTH, 20);
     }
 
@@ -139,13 +147,13 @@ public class TrainerAssociation extends WanderingTrader {
         
         if(pos != null) {
             var level = player.level();
-            var ta = TrainerAssociation.TYPE.create(level);
+            var ta = TrainerAssociation.TYPE.create(level, EntitySpawnReason.EVENT);
 
             if(target) {
                 ta.setPlayerTarget(player);
             }
 
-            ta.setPos(pos.getCenter());
+            ta.setPos(Vec3.atCenterOf(pos));
             level.addFreshEntity(ta);
             return true;
         }
@@ -155,14 +163,13 @@ public class TrainerAssociation extends WanderingTrader {
 
     protected static boolean canSpawnNearby(Player player) {
         var cfg = RCTMod.getInstance().getServerConfig();
-        var dim = player.level().dimension().location().toString();
+        var dim = player.level().dimension().identifier().toString();
 
         return cfg.spawnTrainerAssociation()
             && (cfg.dimensionWhitelist().isEmpty() || cfg.dimensionWhitelist().contains(dim)) && (!cfg.dimensionBlacklist().contains(dim))
-            && player.level().getNearestEntity(
-                TrainerAssociation.class, TargetingConditions.forCombat(),
-                player, player.getX(), player.getY(), player.getZ(),
-                player.getBoundingBox().inflate(cfg.maxHorizontalDistanceToPlayers())) == null;
+            && player.level().getEntitiesOfClass(TrainerAssociation.class,
+                player.getBoundingBox().inflate(cfg.maxHorizontalDistanceToPlayers()),
+                association -> TargetingConditions.forCombat().test((ServerLevel)player.level(), player, association)).isEmpty();
     }
 
     protected static boolean shouldSpawnNearby(Player player) {
@@ -212,7 +219,7 @@ public class TrainerAssociation extends WanderingTrader {
 
     @Override
     public void tick() {
-        if(!this.level().isClientSide) {
+        if(!this.level().isClientSide()) {
             if(this.tickCount % UPDATE_INTERVAL_TICKS == 0) {
                 RCTMod.getInstance().getTrainerSpawner().register(this);
             }
@@ -272,9 +279,9 @@ public class TrainerAssociation extends WanderingTrader {
         var itemStack = player.getItemInHand(interactionHand);
 
         if(!itemStack.is(net.minecraft.world.item.Items.VILLAGER_SPAWN_EGG) && this.isAlive() && !this.isTrading() && !this.isBaby()) {
-            if(!this.level().isClientSide) {                
+            if(!this.level().isClientSide()) {
                 if(this.itemOffers == null) {
-                    this.updateTrades();
+                    this.updateTrades((ServerLevel)this.level());
                 }
 
                 this.attemptRestock();
@@ -308,21 +315,21 @@ public class TrainerAssociation extends WanderingTrader {
     }
 
     @Override
-    protected void updateTrades() {
+    protected void updateTrades(ServerLevel level) {
         this.itemOffers = new MerchantOffers();
         this.addRandomOffers(this.itemOffers, OFFER_CANDIDATES.stream().map(Supplier::get).toList(), MIN_ITEM_OFFERS, MAX_ITEM_OFFERS);
         this.offers = new MerchantOffers();
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag tag) {
+    public void readAdditionalSaveData(ValueInput tag) {
         super.readAdditionalSaveData(tag);
         this.itemOffers = this.offers;
         this.offers = new MerchantOffers();
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag tag) {
+    public void addAdditionalSaveData(ValueOutput tag) {
         var offers = this.offers;
         this.offers = itemOffers;
         super.addAdditionalSaveData(tag);

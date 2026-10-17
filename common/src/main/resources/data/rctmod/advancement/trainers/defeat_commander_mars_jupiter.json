@@ -3,20 +3,16 @@
     "defeat_commander_mars_jupiter": {
       "conditions": {
         "count": 1,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [
           "commander_mars_jupiter_m009"
         ],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "rctmod:defeat_count"
     }
   },
   "display": {
     "announce_to_chat": false,
-    "background": null,
     "description": {
       "translate": "advancements.rctmod.defeat_commander_mars_jupiter.description"
     },

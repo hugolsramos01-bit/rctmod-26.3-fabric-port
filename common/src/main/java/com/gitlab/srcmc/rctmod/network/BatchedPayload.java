@@ -41,7 +41,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public class BatchedPayload {
     public static final int DEFAULT_BATCH_SIZE = (int)Math.pow(2, 18);
@@ -142,6 +142,6 @@ public class BatchedPayload {
     }
 
     public static BatchedPayload create(String id) {
-        return new BatchedPayload(new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ModCommon.MOD_ID, id)));
+        return new BatchedPayload(new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, id)));
     }
 }

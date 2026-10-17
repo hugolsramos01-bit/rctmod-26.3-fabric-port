@@ -1,26 +1,26 @@
 /*
  * This file is part of Radical Cobblemon Trainers.
  * Copyright (c) 2026, HDainester, All rights reserved.
- * 
+ *
  * Radical Cobblemon Trainers can be redistributed and/or modified under the terms of the
  * Mod Community License (MCOML).
- * 
+ *
  * In short, you may share or modify the source code as you wish, as long as the
  * work stays under this license, and if you have modified the code, you must:
- * 
+ *
  *   (a) state your changes if you don't use an SVC like Git
  *   (b) list the original authors (as listed in the copyright at the top of
  *       this license)
- * 
+ *
  * When sharing binaries, you must adhere to a few more rules. Either:
- * 
+ *
  *   (a) your derivative work differs sufficiently from the original or
  *   (b) you have received written permission from all Project Owners
- * 
+ *
  * Radical Cobblemon Trainers is distributed in the hope that it will be useful, but WITHOUT
  * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
  * FITNESS FOR A PARTICULAR PURPOSE. See the MCOML for more details.
- * 
+ *
  * You should have received a copy of the MCOML along with Radical Cobblemon Trainers.
  * If not, see <https://gitlab.com/srcmc/mcoml/-/blob/main/v1/license.txt>.
  */
@@ -41,7 +41,9 @@ import com.gitlab.srcmc.rctmod.network.TrainerTargetPayload;
 import dev.architectury.networking.NetworkManager;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
@@ -62,8 +64,8 @@ public class TrainerCard extends Item {
 
     private Map<UUID, Integer> playerInvTickCounts = new HashMap<>();
 
-    public TrainerCard() {
-        super(new Properties().stacksTo(1));
+    public TrainerCard(Properties properties) {
+        super(properties.stacksTo(1));
     }
 
     @Override
@@ -72,10 +74,10 @@ public class TrainerCard extends Item {
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, Level level, Entity entity, int i, boolean bl) {
-        if(!level.isClientSide) {
+    public void inventoryTick(ItemStack stack, ServerLevel level, Entity entity, EquipmentSlot slot) {
+        if(!level.isClientSide()) {
             if(entity.tickCount % SYNC_INTERVAL_TICKS == 0) {
-                if((entity instanceof ServerPlayer player) && entity.tickCount != this.playerInvTickCounts.getOrDefault(player, -1)) {
+                if((entity instanceof ServerPlayer player) && entity.tickCount != this.playerInvTickCounts.getOrDefault(player.getUUID(), -1)) {
                     this.playerInvTickCounts.put(player.getUUID(), entity.tickCount);
                     var tpd = RCTMod.getInstance().getTrainerManager().getData(player);
                     var ts = RCTMod.getInstance().getTrainerSpawner();
@@ -83,8 +85,8 @@ public class TrainerCard extends Item {
                     if(tpd.isSeriesCompleted() || tpd.isInEmptySeries()) {
                         var closestTA = ts.getTASpawns().stream()
                             .sorted((t1, t2) ->  Double.compare(
-                                t1.level().dimension().location().equals(player.level().dimension().location()) ? t1.distanceToSqr(player) : Double.MAX_VALUE,
-                                t2.level().dimension().location().equals(player.level().dimension().location()) ? t2.distanceToSqr(player) : Double.MAX_VALUE))
+                                t1.level().dimension().identifier().equals(player.level().dimension().identifier()) ? t1.distanceToSqr(player) : Double.MAX_VALUE,
+                                t2.level().dimension().identifier().equals(player.level().dimension().identifier()) ? t2.distanceToSqr(player) : Double.MAX_VALUE))
                             .findFirst();
 
                         if(closestTA.isPresent()) {
@@ -93,15 +95,15 @@ public class TrainerCard extends Item {
                                 t.position().x,
                                 t.position().y,
                                 t.position().z,
-                                !t.level().dimension().location().equals(player.level().dimension().location())));                            
+                                !t.level().dimension().identifier().equals(player.level().dimension().identifier())));
                         }
                     } else {
                         var ps = PlayerState.get(player);
                         var keyTrainer = ts.getSpawns()
                             .stream().filter(t -> t.couldBattleAgainst(player) && ps.isKeyTrainer(t.getTrainerId()))
                             .sorted((t1, t2) ->  Double.compare(
-                                t1.level().dimension().location().equals(player.level().dimension().location()) ? t1.distanceToSqr(player) : Double.MAX_VALUE,
-                                t2.level().dimension().location().equals(player.level().dimension().location()) ? t2.distanceToSqr(player) : Double.MAX_VALUE))
+                                t1.level().dimension().identifier().equals(player.level().dimension().identifier()) ? t1.distanceToSqr(player) : Double.MAX_VALUE,
+                                t2.level().dimension().identifier().equals(player.level().dimension().identifier()) ? t2.distanceToSqr(player) : Double.MAX_VALUE))
                             .findFirst();
 
                         if(keyTrainer.isPresent()) {
@@ -110,19 +112,19 @@ public class TrainerCard extends Item {
                                 t.position().x,
                                 t.position().y,
                                 t.position().z,
-                                !t.level().dimension().location().equals(player.level().dimension().location())));
+                                !t.level().dimension().identifier().equals(player.level().dimension().identifier())));
                         }
                     }
                 }
             }
         }
 
-        super.inventoryTick(stack, level, entity, i, bl);
+        super.inventoryTick(stack, level, entity, slot);
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand interactionHand) {
-        if(level.isClientSide) {
+    public InteractionResult use(Level level, Player player, InteractionHand interactionHand) {
+        if(level.isClientSide()) {
             var otherHand = interactionHand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
             var isPlacingBlock = false;
 
@@ -136,6 +138,6 @@ public class TrainerCard extends Item {
             }
         }
 
-        return InteractionResultHolder.pass(player.getItemInHand(interactionHand));
+        return InteractionResult.PASS;
     }
 }

@@ -3,20 +3,16 @@
     "defeat_shadow_admin_marlon_grunt": {
       "conditions": {
         "count": 1,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [
           "shadow_admin_marlon_grunt_m00e"
         ],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "rctmod:defeat_count"
     }
   },
   "display": {
     "announce_to_chat": false,
-    "background": null,
     "description": {
       "translate": "advancements.rctmod.defeat_shadow_admin_marlon_grunt.description"
     },

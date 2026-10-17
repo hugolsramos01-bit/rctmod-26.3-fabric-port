@@ -34,13 +34,13 @@ import com.gitlab.srcmc.rctmod.ModCommon;
 import com.mojang.blaze3d.platform.NativeImage;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public record TextureInfo(int width, int height, int complement) {
-    private static final Map<ResourceLocation, TextureInfo> CACHE = new HashMap<>();
+    private static final Map<Identifier, TextureInfo> CACHE = new HashMap<>();
     private static final TextureInfo EMPTY = new TextureInfo(0, 0, 0);
     
-    public static TextureInfo get(ResourceLocation location) {
+    public static TextureInfo get(Identifier location) {
         var info = CACHE.get(location);
 
         if(info != null) {
@@ -77,7 +77,7 @@ public record TextureInfo(int width, int height, int complement) {
 
         for(int x, y = 0; y < image.getHeight(); y++) {
             for(x = 0; x < image.getWidth(); x++) {
-                int pixel = image.getPixelRGBA(x, y);
+                int pixel = image.getPixel(x, y);
                 int pixelAlpha = pixel >>> 24;
 
                 if(pixelAlpha != 0) {

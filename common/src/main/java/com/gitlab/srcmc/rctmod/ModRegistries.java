@@ -38,23 +38,27 @@ import com.gitlab.srcmc.rctmod.world.entities.TrainerMob;
 import com.gitlab.srcmc.rctmod.world.items.TrainerCard;
 import com.gitlab.srcmc.rctmod.world.loot.conditions.DefeatCountCondition;
 import com.gitlab.srcmc.rctmod.world.loot.conditions.LevelRangeCondition;
+import com.mojang.serialization.MapCodec;
 import dev.architectury.registry.CreativeTabRegistry;
 import dev.architectury.registry.level.entity.EntityAttributeRegistry;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
-import net.minecraft.advancements.CriterionTrigger;
+import net.minecraft.advancements.triggers.CriterionTrigger;
 import net.minecraft.commands.synchronization.ArgumentTypeInfo;
 import net.minecraft.commands.synchronization.SingletonArgumentInfo;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.TicketType;
+import com.gitlab.srcmc.rctmod.api.service.TrainerSpawner;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 
 public final class ModRegistries {
     public class ArgumentTypes {
@@ -84,9 +88,9 @@ public final class ModRegistries {
         public static final RegistrySupplier<BlockItem> TRAINER_REPEL_ROD;
 
         static {
-            TRAINER_CARD = REGISTRY.register(location("trainer_card"), TrainerCard::new);
-            TRAINER_SPAWNER = REGISTRY.register(location("trainer_spawner"), () -> new BlockItem(Blocks.TRAINER_SPAWNER.get(), new Item.Properties()));
-            TRAINER_REPEL_ROD = REGISTRY.register(location("trainer_repel_rod"), () -> new BlockItem(Blocks.TRAINER_REPEL_ROD.get(), new Item.Properties()));
+            TRAINER_CARD = REGISTRY.register(location("trainer_card"), () -> new TrainerCard(itemProperties("trainer_card")));
+            TRAINER_SPAWNER = REGISTRY.register(location("trainer_spawner"), () -> new BlockItem(Blocks.TRAINER_SPAWNER.get(), itemProperties("trainer_spawner").useBlockDescriptionPrefix()));
+            TRAINER_REPEL_ROD = REGISTRY.register(location("trainer_repel_rod"), () -> new BlockItem(Blocks.TRAINER_REPEL_ROD.get(), itemProperties("trainer_repel_rod").useBlockDescriptionPrefix()));
         }
     }
 
@@ -101,25 +105,31 @@ public final class ModRegistries {
         }
     }
 
+    public class TicketTypes {
+        public static final DeferredRegister<TicketType> REGISTRY = DeferredRegister.create(ModCommon.MOD_ID, Registries.TICKET_TYPE);
+        public static final RegistrySupplier<TicketType> PERSISTENT_TRAINER = REGISTRY.register(
+            location("persistent_trainer"), () -> TrainerSpawner.PERSISTENT_TRAINER_TICKET);
+    }
+
     public class BlockEntityTypes {
         public static final DeferredRegister<BlockEntityType<?>> REGISTRY = DeferredRegister.create(ModCommon.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
         public static final RegistrySupplier<BlockEntityType<TrainerSpawnerBlockEntity>> TRAINER_SPAWNER;
         public static final RegistrySupplier<BlockEntityType<TrainerRepelRodBlockEntity>> TRAINER_REPEL_ROD;
 
         static {
-            TRAINER_SPAWNER = REGISTRY.register(location("trainer_spawner"), () -> BlockEntityType.Builder.of(TrainerSpawnerBlockEntity::new, Blocks.TRAINER_SPAWNER.get()).build(null));
-            TRAINER_REPEL_ROD = REGISTRY.register(location("trainer_repel_rod"), () -> BlockEntityType.Builder.of(TrainerRepelRodBlockEntity::new, Blocks.TRAINER_REPEL_ROD.get()).build(null));
+            TRAINER_SPAWNER = REGISTRY.register(location("trainer_spawner"), () -> new BlockEntityType<>(TrainerSpawnerBlockEntity::new, java.util.Set.of(Blocks.TRAINER_SPAWNER.get())));
+            TRAINER_REPEL_ROD = REGISTRY.register(location("trainer_repel_rod"), () -> new BlockEntityType<>(TrainerRepelRodBlockEntity::new, java.util.Set.of(Blocks.TRAINER_REPEL_ROD.get())));
         }
     }
     
     public class LootItemConditions {
-        public static final DeferredRegister<LootItemConditionType> REGISTRY = DeferredRegister.create(ModCommon.MOD_ID, Registries.LOOT_CONDITION_TYPE);
-        public static final RegistrySupplier<LootItemConditionType> LEVEL_RANGE;
-        public static final RegistrySupplier<LootItemConditionType> DEFEAT_COUNT;
+        public static final DeferredRegister<MapCodec<? extends LootItemCondition>> REGISTRY = DeferredRegister.create(ModCommon.MOD_ID, Registries.LOOT_CONDITION_TYPE);
+        public static final RegistrySupplier<MapCodec<? extends LootItemCondition>> LEVEL_RANGE;
+        public static final RegistrySupplier<MapCodec<? extends LootItemCondition>> DEFEAT_COUNT;
 
         static {
-            LEVEL_RANGE = REGISTRY.register(location("level_range"), () -> new LootItemConditionType(LevelRangeCondition.CODEC));
-            DEFEAT_COUNT = REGISTRY.register(location("defeat_count"), () -> new LootItemConditionType(DefeatCountCondition.CODEC));
+            LEVEL_RANGE = REGISTRY.register(location("level_range"), () -> LevelRangeCondition.CODEC);
+            DEFEAT_COUNT = REGISTRY.register(location("defeat_count"), () -> DefeatCountCondition.CODEC);
         }
     }
 
@@ -160,6 +170,7 @@ public final class ModRegistries {
                 ArgumentTypes.REGISTRY.register();
             }
 
+            TicketTypes.REGISTRY.register();
             Entities.REGISTRY.register();
             Blocks.REGISTRY.register();
             Items.REGISTRY.register();
@@ -173,8 +184,12 @@ public final class ModRegistries {
         }
     }
 
-    public static ResourceLocation location(String key) {
-        return ResourceLocation.fromNamespaceAndPath(ModCommon.MOD_ID, key);
+    private static Item.Properties itemProperties(String key) {
+        return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, location(key)));
+    }
+
+    public static Identifier location(String key) {
+        return Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, key);
     }
 
     private static boolean initialized;

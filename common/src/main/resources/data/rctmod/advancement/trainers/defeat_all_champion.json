@@ -3,9 +3,6 @@
     "defeat_all_champ": {
       "conditions": {
         "count": -1,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [],
         "trainer_type": "champ"
       },
@@ -14,7 +11,6 @@
   },
   "display": {
     "announce_to_chat": true,
-    "background": null,
     "description": {
       "translate": "advancements.rctmod.defeat_all_champion.description"
     },

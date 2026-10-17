@@ -3,20 +3,16 @@
     "defeat_leader_benjamin": {
       "conditions": {
         "count": 1,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [
           "leader_benjamin_05b2"
         ],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "rctmod:defeat_count"
     }
   },
   "display": {
     "announce_to_chat": true,
-    "background": null,
     "description": {
       "translate": "advancements.rctmod.defeat_leader_benjamin.description"
     },

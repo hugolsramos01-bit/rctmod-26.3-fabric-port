@@ -92,15 +92,13 @@
           "quality": 72
         }
       ],
-      "conditions": [
-        {
-          "condition": "rctmod:level_range",
-          "range": {
-            "min": 1,
-            "max": 25
-          }
-        }
-      ]
+      "condition": {
+        "range": {
+          "min": 1,
+          "max": 25
+        },
+        "type": "rctmod:level_range"
+      }
     },
     {
       "rolls": {
@@ -194,15 +192,13 @@
           "quality": 72
         }
       ],
-      "conditions": [
-        {
-          "condition": "rctmod:level_range",
-          "range": {
-            "min": 26,
-            "max": 50
-          }
-        }
-      ]
+      "condition": {
+        "range": {
+          "min": 26,
+          "max": 50
+        },
+        "type": "rctmod:level_range"
+      }
     },
     {
       "rolls": {
@@ -296,15 +292,13 @@
           "quality": 72
         }
       ],
-      "conditions": [
-        {
-          "condition": "rctmod:level_range",
-          "range": {
-            "min": 51,
-            "max": 75
-          }
-        }
-      ]
+      "condition": {
+        "range": {
+          "min": 51,
+          "max": 75
+        },
+        "type": "rctmod:level_range"
+      }
     },
     {
       "rolls": {
@@ -398,15 +392,13 @@
           "quality": 72
         }
       ],
-      "conditions": [
-        {
-          "condition": "rctmod:level_range",
-          "range": {
-            "min": 76,
-            "max": 100
-          }
-        }
-      ]
+      "condition": {
+        "range": {
+          "min": 76,
+          "max": 100
+        },
+        "type": "rctmod:level_range"
+      }
     }
   ],
   "random_sequence": "rctmod:trainers/groups/game_freaks"

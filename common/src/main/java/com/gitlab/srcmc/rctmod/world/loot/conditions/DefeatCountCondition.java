@@ -27,7 +27,6 @@
 package com.gitlab.srcmc.rctmod.world.loot.conditions;
 
 import java.util.function.BiFunction;
-import java.util.function.Supplier;
 
 import com.gitlab.srcmc.rctmod.ModRegistries;
 import com.gitlab.srcmc.rctmod.api.RCTMod;
@@ -40,10 +39,8 @@ import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
-import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
 
 public record DefeatCountCondition(Comparator comparator, int count) implements LootItemCondition {
-    private static Supplier<LootItemConditionType> TYPE = ModRegistries.LootItemConditions.DEFEAT_COUNT;
 
     public static final MapCodec<DefeatCountCondition> CODEC = RecordCodecBuilder.mapCodec(
         instance -> instance.group(
@@ -52,14 +49,14 @@ public record DefeatCountCondition(Comparator comparator, int count) implements 
         ).apply(instance, DefeatCountCondition::new)
     );
 
-    public LootItemConditionType getType() {
-        return TYPE.get();
+    public MapCodec<DefeatCountCondition> codec() {
+        return CODEC;
     }
 
     public boolean test(LootContext lootContext) {
-        var player = lootContext.getParamOrNull(LootContextParams.LAST_DAMAGE_PLAYER);
+        var player = lootContext.getOptional(LootContextParams.LAST_DAMAGE_PLAYER);
 
-        if(player != null && lootContext.getParamOrNull(LootContextParams.THIS_ENTITY) instanceof TrainerMob mob) {
+        if(player != null && lootContext.getOptional(LootContextParams.THIS_ENTITY) instanceof TrainerMob mob) {
             return this.comparator.test(RCTMod.getInstance().getTrainerManager().getBattleMemory(mob).getDefeatByCount(mob.getTrainerId(), player), this.count);
         }
         

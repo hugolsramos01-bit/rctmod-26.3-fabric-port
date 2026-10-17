@@ -1,11 +1,5 @@
 plugins {
-    id "org.jetbrains.kotlin.jvm" version "2.2.20"
-}
-
-loom {
-    mixin {
-        defaultRefmapName.set("${mod_id}.refmap.json")
-    }
+    id "org.jetbrains.kotlin.jvm" version "2.4.20"
 }
 
 architectury {
@@ -16,14 +10,14 @@ dependencies {
     // We depend on Fabric Loader here to use the Fabric @Environment annotations,
     // which get remapped to the correct annotations on each platform.
     // Do NOT use other classes from Fabric Loader.
-    modImplementation "net.fabricmc:fabric-loader:$rootProject.fabric_loader_version"
+    implementation "net.fabricmc:fabric-loader:$rootProject.fabric_loader_version"
 
     // Architectury API. This is optional, and you can comment it out if you don't need it.
-    modImplementation "dev.architectury:architectury:$rootProject.architectury_api_version"
+    implementation "dev.architectury:architectury:$rootProject.architectury_api_version"
 
     // Cobblemon API
-    modApi "com.cobblemon:mod:$rootProject.cobblemon_version"
-    implementation "org.jetbrains.kotlin:kotlin-reflect:2.2.20"
+    api "com.cobblemon:mod:$rootProject.cobblemon_version:dev"
+    implementation "org.jetbrains.kotlin:kotlin-reflect:2.4.20"
     implementation "org.jetbrains.kotlin:kotlin-stdlib:$rootProject.kotlin_stdlib_version"
 
     // JGraphT
@@ -34,10 +28,10 @@ dependencies {
     compileOnly "fuzs.forgeconfigapiport:forgeconfigapiport-common-neoforgeapi:$rootProject.fcap_version"//source: https://github.com/Fuzss/forgeconfigapiport-fabric
 
     // Radical Cobblemon Trainers API
-    modImplementation "curse.maven:radical-cobblemon-trainers-api-1152792:${rctapi_common_version}"
+    api "com.gitlab.srcmc:rctapi-common-26.3:$rootProject.rctapi_version"
 
-    // Trainer Battle Commands (optional in production)
-    modCompileOnly "curse.maven:tbcs-1172731:${tbcs_common_version}"
+    // Trainer Battle Commands is accessed reflectively by TBCSCompat so an
+    // older optional build cannot leak its Minecraft 1.21 access widener into 26.3.
 
     // Fabric JUnit Loader see: https://docs.fabricmc.net/develop/automatic-testing#setting-up-fabric-loader-junit (tests only)
     testImplementation "net.fabricmc:fabric-loader-junit:$rootProject.fabric_loader_version"

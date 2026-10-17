@@ -47,6 +47,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.commands.SummonCommand;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
@@ -55,19 +56,19 @@ public class TrainerCommands {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal(ModCommon.MOD_ID)
-            .requires(css -> css.hasPermission(1))
+            .requires(css -> css.permissions().hasPermission(Permissions.COMMANDS_MODERATOR))
             .then(Commands.literal("trainer")
                 .then(Commands.literal("unregister_persistent")
-                    .requires(css -> css.hasPermission(2))
+                    .requires(css -> css.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                     .then(Commands.argument("mobUUID", StringArgumentType.string())
                         .executes(TrainerCommands::mob_unregister_persistent)))
                 .then(Commands.literal("spawn_for")
-                    .requires(css -> css.hasPermission(2))
+                    .requires(css -> css.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                     .executes(TrainerCommands::mob_spawn_for)
                     .then(Commands.argument("target", EntityArgument.player())
                         .executes(TrainerCommands::mob_spawn_for_target)))
                 .then(Commands.literal("summon")
-                    .requires(css -> css.hasPermission(2))
+                    .requires(css -> css.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                     .then(RequiredArgumentBuilder.<CommandSourceStack, String>argument("trainer", StringArgumentType.string())
                         .suggests(SuggestionUtils::get_trainer_suggestions)
                         .executes(TrainerCommands::mob_summon_trainer)
@@ -78,7 +79,7 @@ public class TrainerCommands {
                             .then(Commands.argument("nbt", CompoundTagArgument.compoundTag())
                                 .executes(TrainerCommands::mob_summon_trainer_at)))))
                 .then(Commands.literal("summon_persistent")
-                    .requires(css -> css.hasPermission(2))
+                    .requires(css -> css.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                     .then(RequiredArgumentBuilder.<CommandSourceStack, String>argument("trainer", StringArgumentType.string())
                         .suggests(SuggestionUtils::get_trainer_suggestions)
                         .executes(TrainerCommands::mob_summon_persistent_trainer)
@@ -138,7 +139,7 @@ public class TrainerCommands {
         }
 
         var reg = BuiltInRegistries.ENTITY_TYPE;
-        var ref = reg.getHolderOrThrow(reg.getResourceKey(TrainerMob.getEntityType()).orElseThrow());
+        var ref = reg.getOrThrow(reg.getResourceKey(TrainerMob.getEntityType()).orElseThrow());
         var mob = (TrainerMob)SummonCommand.createEntity(css, ref, pos, nbt, false);
         mob.setTrainerId(id);
 
@@ -148,7 +149,7 @@ public class TrainerCommands {
     private static int mob_summon_trainer(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         if(context.getSource().getEntity() instanceof Player player) {
             try {
-                RCTMod.getInstance().getTrainerSpawner().register(summonTrainer(context.getSource(), context.getArgument("trainer", String.class), player.blockPosition().above().getCenter().add(0, -0.5, 0), getOrNull(context, "nbt", CompoundTag.class)));
+            RCTMod.getInstance().getTrainerSpawner().register(summonTrainer(context.getSource(), context.getArgument("trainer", String.class), Vec3.atCenterOf(player.blockPosition().above()).add(0, -0.5, 0), getOrNull(context, "nbt", CompoundTag.class)));
             } catch(Exception e) {
                 ModCommon.LOG.error(e.getMessage(), e);
             }
@@ -161,14 +162,14 @@ public class TrainerCommands {
     }
 
     private static int mob_summon_trainer_at(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        RCTMod.getInstance().getTrainerSpawner().register(summonTrainer(context.getSource(), context.getArgument("trainer", String.class), BlockPosArgument.getSpawnablePos(context, "at").getCenter().add(0, -0.5, 0), getOrNull(context, "nbt", CompoundTag.class)));
+        RCTMod.getInstance().getTrainerSpawner().register(summonTrainer(context.getSource(), context.getArgument("trainer", String.class), Vec3.atCenterOf(BlockPosArgument.getSpawnablePos(context, "at")).add(0, -0.5, 0), getOrNull(context, "nbt", CompoundTag.class)));
         return 0;
     }
 
     private static int mob_summon_persistent_trainer(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         if(context.getSource().getEntity() instanceof Player player) {
             try {
-                var mob = summonTrainer(context.getSource(), context.getArgument("trainer", String.class), player.blockPosition().above().getCenter().add(0, -0.5, 0), getOrNull(context, "nbt", CompoundTag.class));
+                var mob = summonTrainer(context.getSource(), context.getArgument("trainer", String.class), Vec3.atCenterOf(player.blockPosition().above()).add(0, -0.5, 0), getOrNull(context, "nbt", CompoundTag.class));
                 mob.setPersistent(true);
                 RCTMod.getInstance().getTrainerSpawner().register(mob);
             } catch(Exception e) {
@@ -183,7 +184,7 @@ public class TrainerCommands {
     }
 
     private static int mob_summon_persistent_trainer_at(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        var mob = summonTrainer(context.getSource(), context.getArgument("trainer", String.class), BlockPosArgument.getSpawnablePos(context, "at").getCenter().add(0, -0.5, 0), getOrNull(context, "nbt", CompoundTag.class));
+        var mob = summonTrainer(context.getSource(), context.getArgument("trainer", String.class), Vec3.atCenterOf(BlockPosArgument.getSpawnablePos(context, "at")).add(0, -0.5, 0), getOrNull(context, "nbt", CompoundTag.class));
         mob.setPersistent(true);
         RCTMod.getInstance().getTrainerSpawner().register(mob);
         return 0;

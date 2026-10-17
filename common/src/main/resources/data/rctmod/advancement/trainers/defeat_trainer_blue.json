@@ -3,21 +3,17 @@
     "defeat_trainer_blue": {
       "conditions": {
         "count": 1,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [
           "trainer_92_0605",
           "trainer_77_05f6"
         ],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "rctmod:defeat_count"
     }
   },
   "display": {
     "announce_to_chat": true,
-    "background": null,
     "description": {
       "translate": "advancements.rctmod.defeat_trainer_blue.description"
     },

@@ -232,9 +232,9 @@ public class GraphUtils {
         var seriesId = PlayerState.get(player).getCurrentSeries();
         var jxGraph = toJXGraph(graph, seriesId);
         var imgPath = EMPTY_PATH;
-        var rootPath = player.level().isClientSide
+        var rootPath = player.level().isClientSide()
             ? Minecraft.getInstance().gameDirectory.toPath()
-            : player.getServer().getWorldPath(LevelResource.PLAYER_DATA_DIR);
+            : player.level().getServer().getWorldPath(LevelResource.PLAYER_DATA_DIR);
 
         switch(format) {
             case SVG -> {

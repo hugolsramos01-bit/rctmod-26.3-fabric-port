@@ -37,6 +37,6 @@ public class SavedStringIntegerMap extends SavedMap<String, Integer, Integer> {
     }
 
     public SavedStringIntegerMap() {
-        super(k -> k, t -> t, v -> v, t -> t, ct -> ct::putInt, ct -> ct::getInt);
+        super(k -> k, t -> t, v -> v, t -> t, ct -> ct::putInt, ct -> key -> ct.getIntOr(key, 0));
     }
 }

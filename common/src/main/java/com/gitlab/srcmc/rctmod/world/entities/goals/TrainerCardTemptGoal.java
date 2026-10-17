@@ -52,7 +52,9 @@ public class TrainerCardTemptGoal extends TemptGoal {
         if(this.player != null) {
             var from = this.player.getEyePosition();
             var to = from.add(this.player.getForward().scale(this.trainer.getForceBattleMaxDistance()));
-            var hit = ProjectileUtil.getEntityHitResult(this.mob.level(), this.player, from, to, AABB.ofSize(from, 0.15, 0.15, 0.15).expandTowards(to.subtract(from)), e -> true);
+            var hit = ProjectileUtil.getEntityHitResult(this.mob.level(), this.player, from, to,
+                AABB.ofSize(from, 0.15, 0.15, 0.15).expandTowards(to.subtract(from)), e -> true,
+                ProjectileUtil.DEFAULT_ENTITY_HIT_RESULT_MARGIN);
             return hit != null && hit.getEntity() == this.mob;
         }
 

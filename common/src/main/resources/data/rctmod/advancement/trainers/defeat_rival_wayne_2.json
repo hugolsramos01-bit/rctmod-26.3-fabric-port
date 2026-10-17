@@ -3,22 +3,18 @@
     "defeat_rival_wayne_2": {
       "conditions": {
         "count": 1,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [
           "rival_3_player_chose_beldum_05fb",
           "rival_3_player_chose_gible_05fa",
           "rival_3_player_chose_larvitar_05fc"
         ],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "rctmod:defeat_count"
     }
   },
   "display": {
     "announce_to_chat": false,
-    "background": null,
     "description": {
       "translate": "advancements.rctmod.defeat_rival_wayne_2.description"
     },

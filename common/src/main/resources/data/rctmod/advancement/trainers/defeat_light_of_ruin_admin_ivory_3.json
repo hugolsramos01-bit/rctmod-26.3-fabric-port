@@ -3,20 +3,16 @@
     "defeat_light_of_ruin_admin_ivory_3": {
       "conditions": {
         "count": 1,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [
           "light_of_ruin_admin_ivory_3_05c3"
         ],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "rctmod:defeat_count"
     }
   },
   "display": {
     "announce_to_chat": false,
-    "background": null,
     "description": {
       "translate": "advancements.rctmod.defeat_light_of_ruin_admin_ivory_3.description"
     },

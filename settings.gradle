@@ -11,4 +11,3 @@ rootProject.name = 'Radical Cobblemon Trainers'
 
 include 'common'
 include 'fabric'
-include 'neoforge'

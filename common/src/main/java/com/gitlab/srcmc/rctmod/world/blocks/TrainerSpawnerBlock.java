@@ -37,12 +37,15 @@ import com.gitlab.srcmc.rctmod.world.blocks.entities.TrainerSpawnerBlockEntity;
 import com.mojang.serialization.MapCodec;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -65,9 +68,8 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 
 public class TrainerSpawnerBlock extends BaseEntityBlock {
-    public static final MapCodec<TrainerSpawnerBlock> CODEC = TrainerSpawnerBlock.simpleCodec(TrainerSpawnerBlock::new);
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
-    public static final BooleanProperty INVERTED = BlockStateProperties.INVERTED;
+    public static final BooleanProperty INVERTED = BooleanProperty.create("inverted");
     public static final BooleanProperty LOOTABLE = BooleanProperty.create("lootable");
     public static final BooleanProperty LOCKED = BooleanProperty.create("locked");
 
@@ -117,7 +119,7 @@ public class TrainerSpawnerBlock extends BaseEntityBlock {
     //     Block.box(1, 3, 1, 5, 13, 5));
 
     public TrainerSpawnerBlock() {
-        this(BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BRICKS).noOcclusion());
+        this(BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BRICKS).noOcclusion().setId(ResourceKey.create(Registries.BLOCK, ModRegistries.location("trainer_spawner"))));
     }
 
     public TrainerSpawnerBlock(BlockBehaviour.Properties properties) {
@@ -136,15 +138,6 @@ public class TrainerSpawnerBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void onRemove(BlockState blockState, Level level, BlockPos blockPos, BlockState blockState2, boolean bl) {
-        if(!blockState.is(blockState2.getBlock())) {
-            level.getBlockEntity(blockPos, ModRegistries.BlockEntityTypes.TRAINER_SPAWNER.get()).ifPresent(be -> be.setOwner(null));
-        }
-
-        super.onRemove(blockState, level, blockPos, blockState2, bl);
-    }
-
-    @Override
     protected List<ItemStack> getDrops(BlockState blockState, LootParams.Builder builder) {
         if(isLootable(blockState)) {
             var be = builder.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
@@ -156,7 +149,7 @@ public class TrainerSpawnerBlock extends BaseEntityBlock {
 
                 sbe.getTrainerIds().stream().map(tm::getData)
                     .filter(t -> t.getSignatureItem() != null && !t.getSignatureItem().isBlank())
-                    .map(t -> reg.get(ResourceLocation.parse(t.getSignatureItem())))
+                    .map(t -> reg.getValue(Identifier.parse(t.getSignatureItem())))
                     .distinct().filter(i -> i != null && i != Items.AIR)
                     .map(i -> i.getDefaultInstance())
                     .forEach(drops::add);
@@ -169,9 +162,9 @@ public class TrainerSpawnerBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void neighborChanged(BlockState blockState, Level level, BlockPos blockPos, Block block, BlockPos blockPos2, boolean bl) {
+    protected void neighborChanged(BlockState blockState, Level level, BlockPos blockPos, Block block, Orientation orientation, boolean bl) {
         checkNeighbour(blockState, level, blockPos);
-        super.neighborChanged(blockState, level, blockPos, block, blockPos2, bl);
+        super.neighborChanged(blockState, level, blockPos, block, orientation, bl);
     }
 
     private static void checkNeighbour(BlockState blockState, Level level, BlockPos blockPos) {
@@ -198,16 +191,16 @@ public class TrainerSpawnerBlock extends BaseEntityBlock {
     }
 
     @Override
-    public ItemInteractionResult useItemOn(ItemStack itemStack, BlockState blockState, Level level, BlockPos blockPos, Player player, InteractionHand interactionHand, BlockHitResult blockHitResult) {
-        var result = ItemInteractionResult.FAIL;
+    public InteractionResult useItemOn(ItemStack itemStack, BlockState blockState, Level level, BlockPos blockPos, Player player, InteractionHand interactionHand, BlockHitResult blockHitResult) {
+        InteractionResult result = InteractionResult.FAIL;
 
         if(level.getBlockEntity(blockPos) instanceof TrainerSpawnerBlockEntity be) {
             if(!isLocked(blockState) && be.addTrainerIdsFromItem(RCTMod.getInstance().getTrainerManager(), itemStack)) {
-                if(!level.isClientSide) {
+                if(!level.isClientSide()) {
                     itemStack.consume(1, player);
                 }
                 
-                result = ItemInteractionResult.SUCCESS;
+                result = InteractionResult.SUCCESS;
             }
         }
 
@@ -229,13 +222,9 @@ public class TrainerSpawnerBlock extends BaseEntityBlock {
     //     return TrainerSpawnerBlock.SHAPE;
     // }
 
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return TrainerSpawnerBlock.CODEC;
-    }
 
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState blockState, BlockEntityType<T> blockEntityType) {
-        return TrainerSpawnerBlock.createTickerHelper(blockEntityType, ModRegistries.BlockEntityTypes.TRAINER_SPAWNER.get(), level.isClientSide ? TrainerSpawnerBlockEntity::clientTick : TrainerSpawnerBlockEntity::serverTick);
+        return TrainerSpawnerBlock.createTickerHelper(blockEntityType, ModRegistries.BlockEntityTypes.TRAINER_SPAWNER.get(), level.isClientSide() ? TrainerSpawnerBlockEntity::clientTick : TrainerSpawnerBlockEntity::serverTick);
     }
 }

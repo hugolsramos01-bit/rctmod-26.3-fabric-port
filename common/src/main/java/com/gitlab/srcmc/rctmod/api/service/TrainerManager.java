@@ -50,6 +50,7 @@ import com.gitlab.srcmc.rctmod.api.data.pack.TrainerMobData;
 import com.gitlab.srcmc.rctmod.api.data.pack.TrainerType;
 import com.gitlab.srcmc.rctmod.api.data.save.TrainerBattleMemory;
 import com.gitlab.srcmc.rctmod.api.data.save.TrainerPlayerData;
+import com.gitlab.srcmc.rctmod.api.data.save.SavedDataCodecs;
 import com.gitlab.srcmc.rctmod.api.utils.PathUtils;
 import com.gitlab.srcmc.rctmod.commands.utils.SuggestionUtils;
 import com.gitlab.srcmc.rctmod.network.BatchedPayload;
@@ -58,16 +59,15 @@ import com.gitlab.srcmc.rctmod.server.ModServer;
 import com.gitlab.srcmc.rctmod.world.entities.TrainerMob;
 import com.google.gson.JsonElement;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.saveddata.SavedData.Factory;
+import net.minecraft.world.level.storage.LevelResource;
 
 public class TrainerManager extends DataPackManager {
     private Map<String, TrainerMobData> trainerMobs = new HashMap<>();
@@ -300,11 +300,12 @@ public class TrainerManager extends DataPackManager {
     }
 
     public TrainerPlayerData getData(Player player) {
-        var builder = new TrainerPlayerData.Builder(player);
-        
-        return player.getServer().overworld().getDataStorage().computeIfAbsent(
-            new Factory<>(builder::create, builder::of, DataFixTypes.LEVEL),
-            TrainerPlayerData.filePath(player)).forPlayer(player);
+        var server = player.level().getServer();
+        var type = TrainerPlayerData.type(player);
+        var oldFile = server.getWorldPath(LevelResource.ROOT)
+            .resolve("data").resolve(TrainerPlayerData.filePath(player) + ".dat");
+        return SavedDataCodecs.getOrCreate(server.overworld().getDataStorage(), type, oldFile)
+            .forPlayer(player);
     }
 
     public Stream<Map.Entry<String, TrainerMobData>> getAllData(String... series) {
@@ -314,20 +315,21 @@ public class TrainerManager extends DataPackManager {
     }
 
     public TrainerBattleMemory getBattleMemory(TrainerMob mob) {
-        return getBattleMemory(mob.getServer().overworld(), mob.getTrainerId());
+        return getBattleMemory(mob.level().getServer().overworld(), mob.getTrainerId());
     }
 
     public TrainerBattleMemory getBattleMemory(ServerLevel level, String trainerId) {
-        var dds = level.getServer().overworld().getDataStorage();
-        var ver = TrainerBattleMemory.getVersion(dds);
+        var server = level.getServer();
+        var dds = server.overworld().getDataStorage();
+        var ver = TrainerBattleMemory.getVersion(dds, server.getWorldPath(LevelResource.ROOT));
 
         if(ver.isOutdated()) {
             TrainerBattleMemory.migrate(this.server, RCTMod.getInstance().getTrainerManager()); // just to be save
         }
 
-        return dds.computeIfAbsent(
-            new Factory<>(TrainerBattleMemory::new, TrainerBattleMemory::of, DataFixTypes.LEVEL),
-            TrainerBattleMemory.filePath(trainerId, ver));
+        var path = TrainerBattleMemory.filePath(trainerId, ver);
+        var oldFile = server.getWorldPath(LevelResource.ROOT).resolve("data").resolve(path + ".dat");
+        return SavedDataCodecs.getOrCreate(dds, TrainerBattleMemory.type(path), oldFile);
     }
 
     public boolean updateRequired(Player player) {
@@ -341,7 +343,7 @@ public class TrainerManager extends DataPackManager {
     public void loadTrainers() {
         this.forceReload(this.resourceManager);
 
-        if(TrainerBattleMemory.getVersion(this.server.overworld().getDataStorage()).isOutdated()) {
+        if(TrainerBattleMemory.getVersion(this.server.overworld().getDataStorage(), this.server.getWorldPath(LevelResource.ROOT)).isOutdated()) {
             TrainerBattleMemory.migrate(this.server, this);
         }
 
@@ -350,7 +352,8 @@ public class TrainerManager extends DataPackManager {
 
     protected void forceReload(ResourceManager resourceManager) {
         this.reloadRequired = false;
-        this.reload(resourceManager);
+        // Trainer resources are read below, so keep their PackResources open until loading completes.
+        this.reload(resourceManager, false);
 
         var oldTrainers = new HashMap<String, Trainer>();
         var newTrainerMobs = new HashMap<String, TrainerMobData>();
@@ -405,7 +408,7 @@ public class TrainerManager extends DataPackManager {
     }
 
     @Override
-    protected void apply(Map<ResourceLocation, JsonElement> object, ResourceManager resourceManager, ProfilerFiller profilerFiller) {
+    protected void apply(Void object, ResourceManager resourceManager, ProfilerFiller profilerFiller) {
         this.resourceManager = resourceManager;
         this.setReloadRequired();
     }

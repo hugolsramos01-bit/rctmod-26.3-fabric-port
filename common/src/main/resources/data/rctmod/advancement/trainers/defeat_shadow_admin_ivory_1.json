@@ -3,20 +3,16 @@
     "defeat_shadow_admin_ivory_1": {
       "conditions": {
         "count": 1,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [
           "shadow_admin_ivory_1_05ba"
         ],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "rctmod:defeat_count"
     }
   },
   "display": {
     "announce_to_chat": false,
-    "background": null,
     "description": {
       "translate": "advancements.rctmod.defeat_shadow_admin_ivory_1.description"
     },

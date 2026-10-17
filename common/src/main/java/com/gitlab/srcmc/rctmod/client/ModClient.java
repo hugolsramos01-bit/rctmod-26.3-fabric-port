@@ -27,12 +27,12 @@
 package com.gitlab.srcmc.rctmod.client;
 
 import java.io.IOException;
+import java.nio.file.LinkOption;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedDeque;
-
-import org.spongepowered.include.com.google.common.io.Files;
 
 import com.gitlab.srcmc.rctmod.ModCommon;
 import com.gitlab.srcmc.rctmod.ModRegistries;
@@ -46,6 +46,7 @@ import com.gitlab.srcmc.rctmod.client.renderer.TrainerAssociationRenderer;
 import com.gitlab.srcmc.rctmod.client.renderer.TrainerRenderer;
 import com.gitlab.srcmc.rctmod.client.screens.IScreenManager;
 import com.gitlab.srcmc.rctmod.client.screens.ScreenManager;
+import com.gitlab.srcmc.rctmod.client.utils.DownloadPathResolver;
 import com.gitlab.srcmc.rctmod.network.BatchedPayload;
 import com.gitlab.srcmc.rctmod.network.BatchedPayloads;
 import com.gitlab.srcmc.rctmod.network.MessageQueuePayload;
@@ -86,7 +87,7 @@ public class ModClient {
 
         if(mc != null) {
             ModCommon.initPlayer(() -> mc.player);
-            ReloadListenerRegistry.register(PackType.CLIENT_RESOURCES, RESOURCE_MANAGER);
+            ReloadListenerRegistry.register(PackType.CLIENT_RESOURCES, RESOURCE_MANAGER, ModRegistries.location("client_resources"));
         } else {
             ModCommon.LOG.warn("Local player could not be initialized. Minecraft instance is null.");
         }
@@ -127,18 +128,18 @@ public class ModClient {
         var mc = Minecraft.getInstance();
 
         try {
-            var filePath = mc.gameDirectory.toPath().resolve(fileData.filename());
-            filePath.getParent().toFile().mkdirs();
+            var filePath = DownloadPathResolver.resolve(mc.gameDirectory.toPath(), fileData.filename());
 
             var file = filePath.toFile();
-            Files.write(fileData.data(), file);
+            java.nio.file.Files.write(filePath, fileData.data(), StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
 
             mc.player.sendSystemMessage(Component.translatable(LangKeys.COMMANDS_FEEDBACK_FILE_SAVED)
                 .append(" ")
                 .append(Component.literal(file.getAbsolutePath()).setStyle(Style.EMPTY
                     .applyFormats(ChatFormatting.UNDERLINE, ChatFormatting.GREEN)
-                    .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable(LangKeys.COMMANDS_FEEDBACK_CLICK_FILE)))
-                    .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE, file.getAbsolutePath())))));
+                    .withHoverEvent(new HoverEvent.ShowText(Component.translatable(LangKeys.COMMANDS_FEEDBACK_CLICK_FILE)))
+                    .withClickEvent(new ClickEvent.OpenFile(file.getAbsolutePath())))));
         } catch (IOException e) {
             ModCommon.LOG.error(e.getMessage(), e);
             mc.player.sendSystemMessage(Component.translatable(LangKeys.COMMANDS_ERRORS_FILE_SAVE).append(": " + e.getMessage()).withStyle(ChatFormatting.RED));

@@ -113,7 +113,7 @@ public final class RCTMod {
                 var battleId = ModCommon.RCT.getBattleManager().startBattle(List.of(trPlayer), List.of(trNPC), (BattleFormatProvider)team.getBattleFormat(), team.getBattleRules());
 
                 if(battleId != null) {
-                    TBCSCompat.registerWinCommands(trMob.getWinCommands(), player.getServer(), Map.of(trPlayer, player, trNPC, mob), battleId);
+                    TBCSCompat.registerWinCommands(trMob.getWinCommands(), player.level().getServer(), Map.of(trPlayer, player, trNPC, mob), battleId);
                     return true;
                 }
 

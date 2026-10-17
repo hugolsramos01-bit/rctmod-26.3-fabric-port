@@ -272,9 +272,9 @@ public interface IServerConfig extends IModConfig {
      * for the first trainer of a series (you may use 'relativeLevelCap' for that).
      * 
      * range [1, 100]
-     * default 15
+     * default 100 (the normal maximum level for Pokemon)
      */
-    default int initialLevelCap() { return 15; }
+    default int initialLevelCap() { return 100; }
 
     /**
      * The level cap of a player is based of the strongest pokemon from the party of their next

@@ -31,7 +31,11 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphicsExtractor.HoveredTextEffects;
+import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
@@ -96,12 +100,16 @@ public class CycleButton<T> extends AbstractButton {
         this.setTooltip(this.tooltipSupplier.apply(this.value));
     }
 
-    public void onPress() {
-        if (Screen.hasShiftDown()) {
+    public void onPress(InputWithModifiers input) {
+        if (input.hasShiftDown()) {
             this.cycleValue(-1);
         } else {
             this.cycleValue(1);
         }
+    }
+
+    public void onPress() {
+        this.cycleValue(Minecraft.getInstance().hasShiftDown() ? -1 : 1);
     }
 
     private void cycleValue(int i) {
@@ -209,5 +217,10 @@ public class CycleButton<T> extends AbstractButton {
     public MutableComponent createDefaultNarrationMessage() {
         return wrapDefaultNarrationMessage(
             (Component) (this.displayOnlyValue ? this.createFullName(this.value) : this.getMessage()));
+    }
+
+    @Override
+    protected void extractContents(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+        this.extractDefaultLabel(guiGraphics.textRendererForWidget(this, HoveredTextEffects.TOOLTIP_AND_CURSOR));
     }
 }

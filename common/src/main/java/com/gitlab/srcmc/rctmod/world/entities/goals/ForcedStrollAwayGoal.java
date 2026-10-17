@@ -103,7 +103,7 @@ public class ForcedStrollAwayGoal extends RandomStrollGoal {
     protected Vec3 getPosition() {
         var r = this.mob.getRandom().nextFloat();
 
-        if(this.mob.isInWaterOrBubble() || this.mob.isInLava()) {
+        if(this.mob.isInWater() || this.mob.isInLava()) {
             Vec3 vec3 = LandRandomPos.getPosTowards(this.mob, 15, 7, this.mob.getPosition(1F).add((int)(r*this.direction[0]), 0, (int)(r*this.direction[1])));
             return vec3 == null ? super.getPosition() : vec3;
         } else {
@@ -134,10 +134,10 @@ public class ForcedStrollAwayGoal extends RandomStrollGoal {
         for(int j, i = 1; i <= MAX_CHUNK_RADIUS; i++) {
             for(j = 0; j < dx.length; j++) {
                 var k = ((j + r) % MAX_CHUNK_RADIUS); // random offset
-                var pos = new ChunkPos(from.x + dx[k] * i, from.z + dz[k] * i);
+                var pos = new ChunkPos(from.x() + dx[k] * i, from.z() + dz[k] * i);
 
                 if(!spawner.isMarkedAt(this.mob.level(), pos)) {
-                    this.direction = new int[]{(pos.x - from.x) * 128, (pos.z - from.z) * 128};
+                    this.direction = new int[]{(pos.x() - from.x()) * 128, (pos.z() - from.z()) * 128};
                     this.tickOfDirection = this.mob.tickCount;
                     this.keepDirectionTicks = this.mob.getRandom().nextInt(MIN_KEEP_DIRECTION_TICKS, MAX_KEEP_DIRECTION_TICKS + 1);
                     return true;

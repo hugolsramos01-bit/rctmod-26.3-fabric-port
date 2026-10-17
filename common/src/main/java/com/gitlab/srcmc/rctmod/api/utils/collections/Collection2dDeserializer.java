@@ -30,12 +30,10 @@ import java.lang.reflect.Type;
 import java.util.Collection;
 import java.util.function.Supplier;
 
-import com.google.gson.Gson;
 import com.google.gson.JsonDeserializationContext;
 import com.google.gson.JsonDeserializer;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
-import com.google.gson.reflect.TypeToken;
 
 /**
  * Supports json parsing from:
@@ -44,20 +42,19 @@ import com.google.gson.reflect.TypeToken;
  * - array of arrays with values, e.g: [['1', '2'], '3'] => [['1', '2'], ['3']]
  */
 public class Collection2dDeserializer<T, CInner extends Collection<T>, COuter extends Collection<CInner>> implements JsonDeserializer<COuter> {
-    private static final Gson GSON = new Gson();
-    
-    private final TypeToken<T> TT = new TypeToken<>() {};
-    private Supplier<CInner> ctorInner;
-    private Supplier<COuter> ctorOuter;
+    private final Type elementType;
+    private final Supplier<CInner> ctorInner;
+    private final Supplier<COuter> ctorOuter;
 
-    public Collection2dDeserializer(Supplier<CInner> ctorInner, Supplier<COuter> ctorOuter) {
+    public Collection2dDeserializer(Type elementType, Supplier<CInner> ctorInner, Supplier<COuter> ctorOuter) {
+        this.elementType = elementType;
         this.ctorInner = ctorInner;
         this.ctorOuter = ctorOuter;
     }
 
-    private void add(CInner cInner, JsonElement json) {
+    private void add(CInner cInner, JsonElement json, JsonDeserializationContext context) {
         if(!json.isJsonNull()) {
-            cInner.add(GSON.fromJson(json, this.TT));
+            cInner.add(context.deserialize(json, this.elementType));
         }
     }
 
@@ -71,10 +68,10 @@ public class Collection2dDeserializer<T, CInner extends Collection<T>, COuter ex
 
                 if(e.isJsonArray()) {
                     e.getAsJsonArray().forEach(e2 -> {
-                        this.add(cInner, e2);
+                        this.add(cInner, e2, context);
                     });
                 } else {
-                    this.add(cInner, e);
+                    this.add(cInner, e, context);
                 }
 
                 if(!cInner.isEmpty()) {
@@ -83,7 +80,7 @@ public class Collection2dDeserializer<T, CInner extends Collection<T>, COuter ex
             });
         } else {
             var cInner = this.ctorInner.get();
-            this.add(cInner, json);
+            this.add(cInner, json, context);
 
             if(!cInner.isEmpty()) {
                 cOuter.add(cInner);

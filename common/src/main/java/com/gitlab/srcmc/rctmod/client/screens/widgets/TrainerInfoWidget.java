@@ -46,14 +46,15 @@ import com.gitlab.srcmc.rctmod.client.screens.widgets.text.TextUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.components.Renderable;
-import net.minecraft.client.gui.components.StringWidget;
+import com.gitlab.srcmc.rctmod.client.screens.widgets.text.AutoScaledStringWidget;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Items;
 
 public class TrainerInfoWidget extends TrainerDataWidget {
@@ -85,7 +86,7 @@ public class TrainerInfoWidget extends TrainerDataWidget {
 
     private List<PageContent> contents = new ArrayList<>();
     private HoverElement<MultiStyleStringWidget> back;
-    private StringWidget number, name;
+    private MultiStyleStringWidget number, name;
     private boolean obfuscated;
     private int ticks;
 
@@ -113,7 +114,7 @@ public class TrainerInfoWidget extends TrainerDataWidget {
         this.trainerId = trainerId;
         this.entryState = entryState;
 
-        this.w = (int)((this.getWidth() - this.totalInnerPadding())/INNER_SCALE);
+        this.w = (int)((this.getWidth() - 8)/INNER_SCALE);
         this.h = this.getHeight() / 6;
         this.y = 0;
 
@@ -155,15 +156,15 @@ public class TrainerInfoWidget extends TrainerDataWidget {
         var curSeries = PlayerState.get(Minecraft.getInstance().player).getCurrentSeries();
         this.y = 0;
 
-        pc.renderables.add(new StringWidget(8, this.y += this.h, this.w, this.h, toComponent(String.format("%s: ", Component.translatable(LangKeys.GUI_TRAINER_CARD_TYPE).getString())), this.font).alignLeft());
-        pc.renderables.add(new StringWidget(8, this.y, (int)(this.w*0.9), this.h, toComponent(this.trainer.getType().name().getComponent().getString()), this.font).alignRight());
+        pc.renderables.add(new AutoScaledStringWidget(8, this.y += this.h, this.w, this.h, toComponent(String.format("%s: ", Component.translatable(LangKeys.GUI_TRAINER_CARD_TYPE).getString())), this.font).alignLeft());
+        pc.renderables.add(new AutoScaledStringWidget(8, this.y, (int)(this.w*0.9), this.h, toComponent(this.trainer.getType().name().getComponent().getString()), this.font).alignRight());
 
         var player = Minecraft.getInstance().player;
         var reqCap = this.trainer.getRequiredLevelCap(player);
         var rewCap = this.trainer.getRewardLevelCap(player);
 
-        pc.renderables.add(new StringWidget(8, this.y += this.h, this.w, this.h, toComponent(String.format("%s: ", Component.translatable(LangKeys.GUI_TRAINER_CARD_LEVEL_CAP).getString())), this.font).alignLeft());
-        pc.renderables.add(new StringWidget(8, this.y, (int)(this.w*0.9), this.h, toComponent(String.format("%d -> %d", reqCap, Math.max(reqCap, rewCap))), this.font).alignRight());
+        pc.renderables.add(new AutoScaledStringWidget(8, this.y += this.h, this.w, this.h, toComponent(String.format("%s: ", Component.translatable(LangKeys.GUI_TRAINER_CARD_LEVEL_CAP).getString())), this.font).alignLeft());
+        pc.renderables.add(new AutoScaledStringWidget(8, this.y, (int)(this.w*0.9), this.h, toComponent(String.format("%d -> %d", reqCap, Math.max(reqCap, rewCap))), this.font).alignRight());
         
         var tm = RCTMod.getInstance().getTrainerManager();
         var first = new boolean[]{true};
@@ -173,22 +174,22 @@ public class TrainerInfoWidget extends TrainerDataWidget {
             return c == 0 ? tmd1.getTrainerTeam().getName().compareTo(tmd2.getTrainerTeam().getName()) : c;
         }).forEach(tmd -> {
             if(first[0]) {
-                pc.renderables.add(new StringWidget(8, this.y += this.h , this.w, this.h, toComponent(Component.translatable(LangKeys.GUI_TRAINER_CARD_REQUIRED_TRAINERS).getString()), this.font).alignLeft());
+                pc.renderables.add(new AutoScaledStringWidget(8, this.y += this.h , this.w, this.h, toComponent(Component.translatable(LangKeys.GUI_TRAINER_CARD_REQUIRED_TRAINERS).getString()), this.font).alignLeft());
                 first[0] = false;
             }
 
-            pc.renderables.add(new StringWidget(16, this.y += this.h , this.w, this.h, toComponent(String.format("%s", tmd.getTrainerTeam().getName())), this.font).alignLeft());
+            pc.renderables.add(new AutoScaledStringWidget(16, this.y += this.h , this.w, this.h, toComponent(String.format("%s", tmd.getTrainerTeam().getName())), this.font).alignLeft());
         });
 
         var firstSeries = new boolean[]{true};
         var sm = RCTMod.getInstance().getSeriesManager();
         this.trainer.getMissingSeriesRequirements(Collections.emptyMap()).forEach(sid -> {
             if(firstSeries[0]) {
-                pc.renderables.add(new StringWidget(8, this.y += this.h, this.w, this.h, toComponent(Component.translatable(LangKeys.GUI_TRAINER_CARD_REQUIRED_SERIES).getString()), this.font).alignLeft());
+                pc.renderables.add(new AutoScaledStringWidget(8, this.y += this.h, this.w, this.h, toComponent(Component.translatable(LangKeys.GUI_TRAINER_CARD_REQUIRED_SERIES).getString()), this.font).alignLeft());
                 firstSeries[0] = false;
             }
             var title = sm.getGraph(sid).getMetaData().title();
-            pc.renderables.add(new StringWidget(16, this.y += this.h, this.w, this.h, toComponent(title.getComponent().getString()), this.font).alignLeft());
+            pc.renderables.add(new AutoScaledStringWidget(16, this.y += this.h, this.w, this.h, toComponent(title.getComponent().getString()), this.font).alignLeft());
         });
 
         pc.height = this.y + this.h;
@@ -198,24 +199,24 @@ public class TrainerInfoWidget extends TrainerDataWidget {
     private PageContent initSpawningPage() {
         var pc = initPage(Component.translatable(LangKeys.GUI_TRAINER_CARD_SPAWNING));
         var mc = Minecraft.getInstance();
-        var reg = mc.level.registryAccess().registryOrThrow(Registries.BIOME);
+        var reg = mc.level.registryAccess().lookupOrThrow(Registries.BIOME);
         var config = RCTMod.getInstance().getServerConfig();
-        var biomes = new PriorityQueue<ResourceLocation>((r1, r2) -> {
+        var biomes = new PriorityQueue<Identifier>((r1, r2) -> {
             int i = r1.getNamespace().compareTo(r2.getNamespace());
             return i == 0 ? r1.getPath().compareTo(r2.getPath()) : i;
         });
 
         this.y = 0;
-        var sigItem = BuiltInRegistries.ITEM.get(ResourceLocation.parse(this.trainer.getSignatureItem()));
+        var sigItem = BuiltInRegistries.ITEM.get(Identifier.parse(this.trainer.getSignatureItem())).map(net.minecraft.core.Holder::value).orElse(Items.AIR);
         
         if(sigItem != null && !Items.AIR.equals(sigItem)) {
-            pc.renderables.add(new StringWidget(8, this.y += this.h , this.w, this.h, toComponent(Component.translatable(LangKeys.GUI_TRAINER_CARD_SIGNATURE_ITEM)), this.font).alignLeft());
-            pc.renderables.add(new StringWidget(16, this.y += this.h, this.w, this.h, toComponent(sigItem.getDefaultInstance().getHoverName().getString()), this.font).alignLeft());
+            pc.renderables.add(new AutoScaledStringWidget(8, this.y += this.h , this.w, this.h, toComponent(Component.translatable(LangKeys.GUI_TRAINER_CARD_SIGNATURE_ITEM)), this.font).alignLeft());
+            pc.renderables.add(new AutoScaledStringWidget(16, this.y += this.h, this.w, this.h, toComponent(sigItem.getDefaultInstance().getHoverName().getString()), this.font).alignLeft());
         }
 
-        pc.renderables.add(new StringWidget(8, this.y += this.h , this.w, this.h, toComponent(Component.translatable(LangKeys.GUI_TRAINER_CARD_BIOMES)), this.font).alignLeft());
+        pc.renderables.add(new AutoScaledStringWidget(8, this.y += this.h , this.w, this.h, toComponent(Component.translatable(LangKeys.GUI_TRAINER_CARD_BIOMES)), this.font).alignLeft());
 
-        reg.holders().forEach(holder -> {
+        reg.listElements().forEach(holder -> {
             var tags = holder.tags()
                 .map(t -> t.location().getNamespace() + ":" + t.location().getPath())
                 .collect(Collectors.toSet());
@@ -231,8 +232,8 @@ public class TrainerInfoWidget extends TrainerDataWidget {
                 && (this.trainer.getBiomeTagWhitelist().isEmpty() || this.trainer.getBiomeTagWhitelist().stream().anyMatch(tags::contains)))
             {
                 // see DebugScreenOverlay#printBiome
-                biomes.offer((ResourceLocation)holder.unwrap().map(
-                    r -> r.location(), b -> ResourceLocation.fromNamespaceAndPath("[unregistered]", b.toString())));
+                biomes.offer((Identifier)holder.unwrap().map(
+                    r -> r.identifier(), b -> Identifier.fromNamespaceAndPath("[unregistered]", b.toString())));
             }
         });
 
@@ -242,11 +243,11 @@ public class TrainerInfoWidget extends TrainerDataWidget {
             var rs = biomes.poll();
 
             if(!namespace.equals(rs.getNamespace())) {
-                pc.renderables.add(new StringWidget(16, this.y += this.h , this.w, this.h, toComponent(TextUtils.trim(rs.getNamespace(), MAX_BIOME_LENGTH)), this.font).alignLeft());
+                pc.renderables.add(new AutoScaledStringWidget(16, this.y += this.h , this.w, this.h, toComponent(TextUtils.trim(rs.getNamespace(), MAX_BIOME_LENGTH)), this.font).alignLeft());
                 namespace = rs.getNamespace();
             }
 
-            pc.renderables.add(new StringWidget(20, this.y += this.h , this.w, this.h, toComponent(TextUtils.trim(rs.getPath(), MAX_BIOME_LENGTH)), this.font).alignLeft());
+            pc.renderables.add(new AutoScaledStringWidget(20, this.y += this.h , this.w, this.h, toComponent(TextUtils.trim(rs.getPath(), MAX_BIOME_LENGTH)), this.font).alignLeft());
         }
 
         pc.height = this.y + this.h;
@@ -259,8 +260,8 @@ public class TrainerInfoWidget extends TrainerDataWidget {
         pc.height = this.y + this.h;
 
         this.trainer.getTrainerTeam().getTeam().forEach(poke -> {
-            pc.renderables.add(new StringWidget(8, this.y += this.h , this.w, this.h, toComponent(TextUtils.trim(Locations.withoutNamespace(poke.getSpecies()), MAX_SPECIES_LENGTH)), this.font).alignLeft());
-            pc.renderables.add(new StringWidget(8, this.y, (int)(this.w*0.9), this.h, toComponent(poke.getLevel()), this.font).alignRight());
+            pc.renderables.add(new AutoScaledStringWidget(8, this.y += this.h , this.w, this.h, toComponent(TextUtils.trim(Locations.withoutNamespace(poke.getSpecies()), MAX_SPECIES_LENGTH)), this.font).alignLeft());
+            pc.renderables.add(new AutoScaledStringWidget(8, this.y, (int)(this.w*0.9), this.h, toComponent(poke.getLevel()), this.font).alignRight());
         });
 
         return pc;
@@ -282,9 +283,9 @@ public class TrainerInfoWidget extends TrainerDataWidget {
     }
 
     @Override
-    protected void renderPage(GuiGraphics guiGraphics, int x, int y, float f) {        
+    protected void renderPage(GuiGraphicsExtractor guiGraphics, int x, int y, float f) {
         for(var r : this.getPageContent(this.getPage()).renderables) {
-            r.render(guiGraphics, x, y, f);
+            r.extractRenderState(guiGraphics, x, y, f);
         }
     }
 
@@ -312,23 +313,23 @@ public class TrainerInfoWidget extends TrainerDataWidget {
     }
 
     @Override
-    protected int getInnerHeight() {
-        return (int)(this.innerHeight*INNER_SCALE);
+    protected int innerContentHeight() {
+        return this.innerHeight;
     }
 
     private void updateInnerHeight() {
-        this.innerHeight = Math.max(this.getHeight() - this.totalInnerPadding(), this.getPageContent(this.getPage()).height);
+        this.innerHeight = Math.max((int)((this.getHeight() - 8)/INNER_SCALE), this.getPageContent(this.getPage()).height);
     }
 
     @Override
-    public boolean mouseClicked(double x, double y, int i) {
-        if(super.mouseClicked(x, y, i)) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if(super.mouseClicked(event, doubleClick)) {
             if(this.backClickedHandler != null) {
-                x = localX(x);
-                y = localY(y);
+                var x = localX(event.x());
+                var y = localY(event.y());
 
-                if(this.back.element.mouseClicked(x, y, i)) {
-                    this.backClickedHandler.accept(i);
+                if(this.back.element.mouseClicked(new MouseButtonEvent(x, y, event.buttonInfo()), doubleClick)) {
+                    this.backClickedHandler.accept(event.button());
                 }
             }
 

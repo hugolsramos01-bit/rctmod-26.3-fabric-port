@@ -55,7 +55,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ChunkLevel;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.FullChunkStatus;
@@ -71,7 +71,10 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.level.saveddata.SavedData.Factory;
+import com.gitlab.srcmc.rctmod.api.data.save.SavedDataCodecs;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
 
 public class TrainerSpawner {
@@ -83,7 +86,8 @@ public class TrainerSpawner {
     public static final int CHUNK_REPEL_RADIUS = 3; // 7x7
     public static final int MIN_LEVEL_DIFF = 4;
 
-    public static final TicketType<ChunkPos> PERSISTENT_TRAINER_TICKET = TicketType.create("persistent_trainer", Comparator.comparingLong(ChunkPos::toLong), 600);
+    public static final TicketType PERSISTENT_TRAINER_TICKET = new TicketType(600,
+        TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION | TicketType.FLAG_KEEP_DIMENSION_ACTIVE);
     public static final int PERSISTENT_TRAINER_TICKET_LEVEL = ChunkLevel.byStatus(FullChunkStatus.FULL) - ChunkMap.FORCED_TICKET_LEVEL; // FULL will be subtracted
 
     private class SpawnCandidate {
@@ -100,7 +104,7 @@ public class TrainerSpawner {
     private Map<String, Integer> identities = new HashMap<>();
     private Map<String, Integer> playerSpawns = new HashMap<>();
     private Map<String, ChunkPosDim> persistentChunks;
-    private Map<ResourceLocation, Map<ChunkPos, Integer>> markedChunks = new HashMap<>();
+    private Map<Identifier, Map<ChunkPos, Integer>> markedChunks = new HashMap<>();
 
     private Set<TrainerMob> mobs = new HashSet<>();
     private Set<TrainerMob> persistentMobs = new HashSet<>();
@@ -118,9 +122,9 @@ public class TrainerSpawner {
         this.mobs.clear();
         this.tas.clear();
 
-        this.persistentChunks = level.getDataStorage().computeIfAbsent(
-            new Factory<>(SavedStringChunkPosMap::new, SavedStringChunkPosMap::of, DataFixTypes.LEVEL),
-            SavedMap.filePath("spawn.chunks"));
+        this.persistentChunks = SavedDataCodecs.getOrCreate(level.getDataStorage(), SavedStringChunkPosMap.type(),
+            SavedDataCodecs.dimensionDataFile(level.getServer().getWorldPath(LevelResource.ROOT),
+                level.dimension(), SavedMap.filePath("spawn.chunks")));
 
         var server = level.getServer();
         this.markedChunks.clear();
@@ -133,14 +137,14 @@ public class TrainerSpawner {
                 ModCommon.LOG.warn(String.format("Trainer dimension unknown, will have to check all dimensions (run '/rctmod trainer unregister_persistent %s' to manually unregister if this message keeps showing up)!", tid));
 
                 server.getAllLevels().forEach(l -> {
-                    l.getChunkSource().addRegionTicket(PERSISTENT_TRAINER_TICKET, cpd.pos, PERSISTENT_TRAINER_TICKET_LEVEL, cpd.pos);
+                    l.getChunkSource().addTicketWithRadius(PERSISTENT_TRAINER_TICKET, cpd.pos, PERSISTENT_TRAINER_TICKET_LEVEL);
                 });
             } else {
                 var key = ResourceKey.create(Registries.DIMENSION, cpd.dim);
                 var l = server.getLevel(key);
 
                 if(l != null) {
-                    l.getChunkSource().addRegionTicket(PERSISTENT_TRAINER_TICKET, cpd.pos, PERSISTENT_TRAINER_TICKET_LEVEL, cpd.pos);
+                    l.getChunkSource().addTicketWithRadius(PERSISTENT_TRAINER_TICKET, cpd.pos, PERSISTENT_TRAINER_TICKET_LEVEL);
                 } else {
                     ModCommon.LOG.warn(String.format("Trainer dimension not found '%s' (run '/rctmod trainer unregister_persistent %s' to manually unregister if this message keeps showing up)!", cpd.dim, tid));
                 }
@@ -157,13 +161,13 @@ public class TrainerSpawner {
             return; // otherwise endless loop on chunk access (watch out for this!)
         }
 
-        var c = new ChunkPos(blockPos);
-        var l = level.dimension().location();
+        var c = ChunkPos.containing(blockPos);
+        var l = level.dimension().identifier();
         var m = this.markedChunks.computeIfAbsent(l, k -> new HashMap<>());
-        var x1 = c.x - CHUNK_REPEL_RADIUS;
-        var x2 = c.x + CHUNK_REPEL_RADIUS;
-        var z1 = c.z - CHUNK_REPEL_RADIUS;
-        var z2 = c.z + CHUNK_REPEL_RADIUS;
+        var x1 = c.x() - CHUNK_REPEL_RADIUS;
+        var x2 = c.x() + CHUNK_REPEL_RADIUS;
+        var z1 = c.z() - CHUNK_REPEL_RADIUS;
+        var z2 = c.z() + CHUNK_REPEL_RADIUS;
 
         for(int x = x1; x <= x2; x++) {
             for(int z = z1; z <= z2; z++) {
@@ -192,7 +196,7 @@ public class TrainerSpawner {
 
     public boolean isMarkedAt(Level level, ChunkPos pos) {
         return this.markedChunks
-            .getOrDefault(level.dimension().location(), Map.of())
+            .getOrDefault(level.dimension().identifier(), Map.of())
             .getOrDefault(pos, 0) > 0;
     }
 
@@ -237,14 +241,14 @@ public class TrainerSpawner {
 
     public void register(TrainerAssociation ta) {
         if((ta.isPersistenceRequired() ? this.persistentTas.add(ta) : this.tas.add(ta)) && RCTMod.getInstance().getServerConfig().logSpawning()) {
-            ((ServerLevel)ta.level()).getChunkSource().removeRegionTicket(PERSISTENT_TRAINER_TICKET, ta.chunkPosition(), PERSISTENT_TRAINER_TICKET_LEVEL, ta.chunkPosition());
+            ((ServerLevel)ta.level()).getChunkSource().removeTicketWithRadius(PERSISTENT_TRAINER_TICKET, ta.chunkPosition(), PERSISTENT_TRAINER_TICKET_LEVEL);
 
             ModCommon.LOG.info(String.format("Registered '%s' (%sTrainer Association) to spawner%s, at %s (%s)",
                 ta.getDisplayName().getString(),
                 ta.isPersistenceRequired() ? "persistent " : "",
                 ta.getPlayerTarget() != null ? (" for " + ta.getPlayerTarget().getDisplayName().getString()): "",
                 ta.blockPosition().toShortString(),
-                ta.level().dimension().location().toString()));
+                ta.level().dimension().identifier().toString()));
         }
 
         if(ta.isPersistenceRequired()) {
@@ -259,7 +263,7 @@ public class TrainerSpawner {
                 ta.isPersistenceRequired() ? "persistent " : "",
                 ta.getPlayerTarget() != null ? (" for " + ta.getPlayerTarget().getDisplayName().getString()): "",
                 ta.blockPosition().toShortString(),
-                ta.level().dimension().location().toString()));
+                ta.level().dimension().identifier().toString()));
         }
 
         this.persistentChunks.remove(ta.getStringUUID());
@@ -269,7 +273,7 @@ public class TrainerSpawner {
         var identity = RCTMod.getInstance().getTrainerManager().getData(mob).getTrainerTeam().getIdentity();
 
         if(mob.isPersistenceRequired()) {
-            ((ServerLevel)mob.level()).getChunkSource().removeRegionTicket(PERSISTENT_TRAINER_TICKET, mob.chunkPosition(), PERSISTENT_TRAINER_TICKET_LEVEL, mob.chunkPosition());
+            ((ServerLevel)mob.level()).getChunkSource().removeTicketWithRadius(PERSISTENT_TRAINER_TICKET, mob.chunkPosition(), PERSISTENT_TRAINER_TICKET_LEVEL);
             this.persistentChunks.put(mob.getStringUUID(), ChunkPosDim.of(mob));
             this.persistentMobs.add(mob);
         }
@@ -454,7 +458,8 @@ public class TrainerSpawner {
 
         return d < 0
             ? !this.identities.containsKey(identity)
-            : level.getNearbyEntities(TrainerMob.class, TargetingConditions.forNonCombat(), null, AABB.ofSize(pos.getCenter(), d, d, d))
+            : level.getEntitiesOfClass(TrainerMob.class, AABB.ofSize(Vec3.atCenterOf(pos), d, d, d),
+                trainer -> TargetingConditions.forNonCombat().test((ServerLevel)level, null, trainer))
                 .stream().map(t -> tm.getData(t))
                 .noneMatch(t -> t.getTrainerTeam().getIdentity().equals(identity));
     }
@@ -479,8 +484,8 @@ public class TrainerSpawner {
     private TrainerMob spawnFor(Player player, String trainerId, BlockPos pos, boolean setHome, boolean noOrigin) {
         var config = RCTMod.getInstance().getServerConfig();
         var level = player.level();
-        var mob = TrainerMob.getEntityType().create(level);
-        mob.setPos(pos.getCenter().add(0, -0.5, 0));
+        var mob = TrainerMob.getEntityType().create(level, EntitySpawnReason.EVENT);
+        mob.setPos(Vec3.atCenterOf(pos).add(0, -0.5, 0));
         mob.setTrainerId(trainerId);
 
         if(!noOrigin) {
@@ -507,7 +512,7 @@ public class TrainerSpawner {
                 mob.blockPosition().getX(),
                 mob.blockPosition().getY(),
                 mob.blockPosition().getZ(),
-                dim.location().getPath(),
+                dim.identifier().getPath(),
                 biome.tags().map(t -> t.location().getPath()).reduce("", (t1, t2) -> t1 + " " + t2)));
         }
 
@@ -620,8 +625,8 @@ public class TrainerSpawner {
         var config = RCTMod.getInstance().getServerConfig();
 
         // flags to skip dimension processing
-        var dimensionBlacklisted = config.dimensionBlacklist().contains(level.dimension().location().toString());
-        var dimensionWhitelisted = config.dimensionWhitelist().isEmpty() || config.dimensionWhitelist().contains(level.dimension().location().toString());
+        var dimensionBlacklisted = config.dimensionBlacklist().contains(level.dimension().identifier().toString());
+        var dimensionWhitelisted = config.dimensionWhitelist().isEmpty() || config.dimensionWhitelist().contains(level.dimension().identifier().toString());
 
         if(!dimensionBlacklisted && dimensionWhitelisted
         && config.biomeTagBlacklist().stream().noneMatch(tags::contains)

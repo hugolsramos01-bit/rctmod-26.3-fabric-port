@@ -39,6 +39,7 @@ import com.cobblemon.mod.common.api.events.battles.BattleVictoryEvent;
 import com.cobblemon.mod.common.api.events.pokemon.ExperienceGainedEvent;
 import com.gitlab.srcmc.rctapi.api.util.Text;
 import com.gitlab.srcmc.rctmod.ModCommon;
+import com.gitlab.srcmc.rctmod.ModRegistries;
 import com.gitlab.srcmc.rctmod.api.RCTMod;
 import com.gitlab.srcmc.rctmod.api.data.save.TrainerBattleMemory;
 import com.gitlab.srcmc.rctmod.api.data.sync.PlayerState;
@@ -106,7 +107,7 @@ public class ModServer {
         var list = new LinkedList<ServerPlayer>();
 
         for(var p : players) {
-            if(p.getGameProfile() != p.getServer().getSingleplayerProfile()) {
+            if(p.getGameProfile() != p.level().getServer().getSingleplayerProfile()) {
                 list.add(p);
             }
         }
@@ -115,7 +116,7 @@ public class ModServer {
             var serTh = new Thread(() -> {
                 var pls = RCTMod.getInstance().getTrainerManager().toPayloads();
 
-                list.getFirst().getServer().execute(() -> {
+                list.getFirst().level().getServer().execute(() -> {
                     for(var pl : pls) {
                         TRAINER_MANAGER_PAYLOADS.offer(new TrainerManagerPayloadTargets(pl.bytes(), pl.remainingBatches(), list));
                     }
@@ -153,7 +154,7 @@ public class ModServer {
     // LifecycleEvent
 
     static void onSetup() {
-        ReloadListenerRegistry.register(PackType.SERVER_DATA, RCTMod.getInstance().getTrainerManager());
+        ReloadListenerRegistry.register(PackType.SERVER_DATA, RCTMod.getInstance().getTrainerManager(), ModRegistries.location("trainers"));
     }
 
     static void onServerLevelSave(ServerLevel level) {

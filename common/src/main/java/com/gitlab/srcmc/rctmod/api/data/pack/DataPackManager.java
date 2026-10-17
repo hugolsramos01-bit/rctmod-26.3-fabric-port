@@ -41,15 +41,15 @@ import com.gitlab.srcmc.rctmod.api.utils.JsonUtils.JsonLoadException;
 import com.google.gson.JsonElement;
 import com.google.gson.reflect.TypeToken;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.PackResources.ResourceOutput;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 
-public class DataPackManager extends SimpleJsonResourceReloadListener implements AutoCloseable {
+public class DataPackManager extends SimplePreparableReloadListener<Void> implements AutoCloseable {
     public static final String PATH_GROUPS = "groups";
     public static final String PATH_SINGLE = "single";
     public static final String PATH_DEFAULT = "default";
@@ -58,9 +58,9 @@ public class DataPackManager extends SimpleJsonResourceReloadListener implements
     public static final String PATH_SERIES = "series";
 
     private static class DataLocator {
-        public final Map<ResourceLocation, PackResources> groupData = new HashMap<>();
-        public final Map<ResourceLocation, PackResources> singleData = new HashMap<>();
-        public Map.Entry<ResourceLocation, PackResources> defaultData;
+        public final Map<Identifier, PackResources> groupData = new HashMap<>();
+        public final Map<Identifier, PackResources> singleData = new HashMap<>();
+        public Map.Entry<Identifier, PackResources> defaultData;
         public final PackType packType;
         public final String fileSuffix;
 
@@ -88,13 +88,12 @@ public class DataPackManager extends SimpleJsonResourceReloadListener implements
 
     // trainer teams and type as well as series are not layered (in
     // groups/single/default) and are therefore handled a bit differently.
-    private Map<ResourceLocation, PackResources> trainerTeams = new HashMap<>();
-    private Map<ResourceLocation, PackResources> trainerTypes = new HashMap<>();
-    private Map<ResourceLocation, PackResources> series = new HashMap<>();
+    private Map<Identifier, PackResources> trainerTeams = new HashMap<>();
+    private Map<Identifier, PackResources> trainerTypes = new HashMap<>();
+    private Map<Identifier, PackResources> series = new HashMap<>();
     private PackType packType;
 
     public DataPackManager(PackType packType) {
-        super(JsonUtils.GSON, ModCommon.MOD_ID);
         this.packType = packType;
     }
 
@@ -160,14 +159,14 @@ public class DataPackManager extends SimpleJsonResourceReloadListener implements
         this.series.clear();
     }
 
-    public Optional<ResourceLocation> findResource(String trainerId, String context) {
+    public Optional<Identifier> findResource(String trainerId, String context) {
         var dl = this.contextMap.get(context);
 
         if(dl == null) {
             return Optional.empty();
         }
 
-        var singlePath = ResourceLocation.fromNamespaceAndPath(ModCommon.MOD_ID, this.contextPaths.getOrDefault(context, context) + "/" + PATH_SINGLE + "/" + trainerId + dl.fileSuffix);
+        var singlePath = Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, this.contextPaths.getOrDefault(context, context) + "/" + PATH_SINGLE + "/" + trainerId + dl.fileSuffix);
 
         if(dl.singleData.containsKey(singlePath)) {
             return Optional.of(singlePath);
@@ -187,7 +186,7 @@ public class DataPackManager extends SimpleJsonResourceReloadListener implements
     }
 
     public Optional<TrainerTeam> loadTrainerTeam(String trainerId) {
-        var teamResource = ResourceLocation.fromNamespaceAndPath(ModCommon.MOD_ID, PATH_TRAINERS + "/" + trainerId + ".json");
+        var teamResource = Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, PATH_TRAINERS + "/" + trainerId + ".json");
 
         try {
             if(this.trainerTeams.containsKey(teamResource)) {
@@ -217,7 +216,7 @@ public class DataPackManager extends SimpleJsonResourceReloadListener implements
     }
 
     public Optional<TrainerType> loadTrainerType(String typeId) {
-        var typeResource = ResourceLocation.fromNamespaceAndPath(ModCommon.MOD_ID, PATH_TRAINER_TYPES + "/" + typeId + ".json");
+        var typeResource = Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, PATH_TRAINER_TYPES + "/" + typeId + ".json");
         
         try {
             if(this.trainerTypes.containsKey(typeResource)) {
@@ -237,7 +236,7 @@ public class DataPackManager extends SimpleJsonResourceReloadListener implements
     }
 
     public Optional<SeriesMetaData> loadSeries(String seriesId) {
-        var seriesResource = ResourceLocation.fromNamespaceAndPath(ModCommon.MOD_ID, PATH_SERIES + "/" + seriesId + ".json");
+        var seriesResource = Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, PATH_SERIES + "/" + seriesId + ".json");
         
         try {
             if(this.series.containsKey(seriesResource)) {
@@ -267,7 +266,7 @@ public class DataPackManager extends SimpleJsonResourceReloadListener implements
 
     public <T> void loadResource(String trainerId, String context, Consumer<T> consumer, TypeToken<T> type) {
         var dl = contextMap.get(context);
-        var singlePath = ResourceLocation.fromNamespaceAndPath(ModCommon.MOD_ID, this.contextPaths.getOrDefault(context, context) + "/" + PATH_SINGLE + "/" + trainerId + dl.fileSuffix);
+        var singlePath = Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, this.contextPaths.getOrDefault(context, context) + "/" + PATH_SINGLE + "/" + trainerId + dl.fileSuffix);
         T obj;
 
         try {
@@ -334,7 +333,7 @@ public class DataPackManager extends SimpleJsonResourceReloadListener implements
             dl.singleData.put(rl, dataPack);
         });
 
-        var defaultRl = ResourceLocation.fromNamespaceAndPath(ModCommon.MOD_ID, this.contextPaths.getOrDefault(context, context) + "/" + PATH_DEFAULT + dl.fileSuffix);
+        var defaultRl = Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, this.contextPaths.getOrDefault(context, context) + "/" + PATH_DEFAULT + dl.fileSuffix);
         var defaultData = dataPack.getResource(dl.packType, defaultRl);
 
         if(defaultData != null) {
@@ -342,8 +341,8 @@ public class DataPackManager extends SimpleJsonResourceReloadListener implements
         }
     }
 
-    private ResourceLocation findGroupsKey(String trainerId, Map<ResourceLocation, PackResources> groups) {
-        ResourceLocation key = null;
+    private Identifier findGroupsKey(String trainerId, Map<Identifier, PackResources> groups) {
+        Identifier key = null;
         var longestGroupId = "";
 
         for(var groupsEntry : groups.entrySet()) {
@@ -359,27 +358,40 @@ public class DataPackManager extends SimpleJsonResourceReloadListener implements
     }
 
     protected void reload(ResourceManager resourceManager) {
+        this.reload(resourceManager, true);
+    }
+
+    protected void reload(ResourceManager resourceManager, boolean closeResources) {
         this.init(resourceManager);
 
-        if(this.packType.equals(PackType.SERVER_DATA)) {
-            // load and register trainer types
-            TrainerType.clear();
-            this.listTrainerTypes((rl, io) -> {
-                var id = PathUtils.filename(rl.getPath());
-                TrainerType.register(id, this.loadTrainerType(id).get());
-            });
+        try {
+            if(this.packType.equals(PackType.SERVER_DATA)) {
+                // load and register trainer types
+                TrainerType.clear();
+                this.listTrainerTypes((rl, io) -> {
+                    var id = PathUtils.filename(rl.getPath());
+                    TrainerType.register(id, this.loadTrainerType(id).get());
+                });
 
-            // load the default dialog for general purpose chats
-            this.loadResource("", "dialogs",
-                ChatUtils::initDefault,
-                new TypeToken<Map<String, Text[]>>() {});
+                // load the default dialog for general purpose chats
+                this.loadResource("", "dialogs",
+                    ChatUtils::initDefault,
+                    new TypeToken<Map<String, Text[]>>() {});
+            }
+        } finally {
+            if(closeResources) {
+                this.close();
+            }
         }
-
-        this.close();
     }
 
     @Override
-    protected void apply(Map<ResourceLocation, JsonElement> object, ResourceManager resourceManager, ProfilerFiller profilerFiller) {
+    protected Void prepare(ResourceManager resourceManager, ProfilerFiller profilerFiller) {
+        return null;
+    }
+
+    @Override
+    protected void apply(Void object, ResourceManager resourceManager, ProfilerFiller profilerFiller) {
         this.reload(resourceManager);
     }
 }

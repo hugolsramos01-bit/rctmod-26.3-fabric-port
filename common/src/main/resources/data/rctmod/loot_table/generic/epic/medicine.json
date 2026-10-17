@@ -3,80 +3,78 @@
     {
       "rolls": {
         "min": 1,
-        "max": 1
+        "max": 1,
+        "type": "minecraft:uniform"
       },
       "entries": [
         {
           "type": "minecraft:item",
           "name": "cobblemon:exp_candy_l",
-          "conditions": [
-            {
-              "condition": "rctmod:level_range",
-              "range": {
-                "min": 50,
-                "max": 100
-              }
-            }
-          ]
+          "condition": {
+            "range": {
+              "min": 50,
+              "max": 100
+            },
+            "type": "rctmod:level_range"
+          }
         },
         {
           "type": "minecraft:item",
           "name": "cobblemon:exp_candy_m",
-          "conditions": [
-            {
-              "condition": "rctmod:level_range",
-              "range": {
-                "min": 36,
-                "max": 100
-              }
-            }
-          ]
+          "condition": {
+            "range": {
+              "min": 36,
+              "max": 100
+            },
+            "type": "rctmod:level_range"
+          }
         },
         {
           "type": "minecraft:item",
           "name": "cobblemon:full_restore",
-          "functions": [
+          "modifier": [
             {
-              "function": "minecraft:set_count",
               "count": {
                 "min": 1,
-                "max": 2
-              }
+                "max": 2,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
             }
           ]
         },
         {
           "type": "minecraft:item",
           "name": "cobblemon:max_ether",
-          "functions": [
+          "modifier": [
             {
-              "function": "minecraft:set_count",
               "count": {
                 "min": 1,
-                "max": 2
-              }
+                "max": 2,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
             }
           ]
         },
         {
           "type": "minecraft:item",
           "name": "cobblemon:max_potion",
-          "functions": [
+          "condition": {
+            "range": {
+              "min": 70,
+              "max": 100
+            },
+            "type": "rctmod:level_range"
+          },
+          "modifier": [
             {
-              "function": "minecraft:set_count",
               "count": {
                 "min": 1,
-                "max": 2
-              }
-            }
-          ],
-          "conditions": [
-            {
-              "condition": "rctmod:level_range",
-              "range": {
-                "min": 70,
-                "max": 100
-              }
+                "max": 2,
+                "type": "minecraft:uniform"
+              },
+              "type": "minecraft:set_count"
             }
           ]
         },

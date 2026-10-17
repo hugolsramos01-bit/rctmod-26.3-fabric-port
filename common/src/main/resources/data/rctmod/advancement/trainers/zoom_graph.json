@@ -2,19 +2,14 @@
   "criteria": {
     "full_zoom": {
       "conditions": {
-        "count": null,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "rctmod:custom"
     }
   },
   "display": {
     "announce_to_chat": false,
-    "background": null,
     "description": {
       "translate": "advancements.rctmod.zoom_graph.description"
     },

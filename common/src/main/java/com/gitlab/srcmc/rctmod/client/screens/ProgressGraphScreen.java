@@ -33,26 +33,26 @@ import com.gitlab.srcmc.rctmod.api.utils.GraphUtils;
 import com.gitlab.srcmc.rctmod.api.utils.LangKeys;
 import com.gitlab.srcmc.rctmod.network.ClientActionPayload;
 import com.gitlab.srcmc.rctmod.network.ClientActionPayload.Action;
-import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mxgraph.view.mxGraph;
 
 import dev.architectury.networking.NetworkManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.StringWidget;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import com.gitlab.srcmc.rctmod.client.screens.widgets.text.AutoScaledStringWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import java.awt.image.BufferedImage;
 
 public class ProgressGraphScreen extends Screen {
-    private static final ResourceLocation GRAPH_TEXTURE_PATH = ResourceLocation.fromNamespaceAndPath(ModCommon.MOD_ID, "dynamic/progress_graph");
+    private static final Identifier GRAPH_TEXTURE_PATH = Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, "dynamic/progress_graph");
     private static final float MIN_ZOOM = 0.1f;
     private static final float MAX_ZOOM = 100f;
     private static final float ZOOM_STEP = 0.05f;
@@ -82,17 +82,17 @@ public class ProgressGraphScreen extends Screen {
     private boolean showTrainerIds;
     private boolean wasMaxZoom;
 
-    private StringWidget widgetMessage;
-    private StringWidget widgetSeriesState;
-    private StringWidget widgetOffsetX;
-    private StringWidget widgetOffsetY;
-    private StringWidget widgetZoom;
-    private StringWidget widgetKeyReset;
-    private StringWidget widgetKeyZoomIn;
-    private StringWidget widgetKeyZoomOut;
-    private StringWidget widgetKeyPan;
-    private StringWidget widgetKeyToggleIds;
-    private StringWidget widgetKeyReturn;
+    private AutoScaledStringWidget widgetMessage;
+    private AutoScaledStringWidget widgetSeriesState;
+    private AutoScaledStringWidget widgetOffsetX;
+    private AutoScaledStringWidget widgetOffsetY;
+    private AutoScaledStringWidget widgetZoom;
+    private AutoScaledStringWidget widgetKeyReset;
+    private AutoScaledStringWidget widgetKeyZoomIn;
+    private AutoScaledStringWidget widgetKeyZoomOut;
+    private AutoScaledStringWidget widgetKeyPan;
+    private AutoScaledStringWidget widgetKeyToggleIds;
+    private AutoScaledStringWidget widgetKeyReturn;
 
     public ProgressGraphScreen(TrainerCardScreen trainerCardScreen) {
         super(Component.literal("Progression Graph")); // TODO: lang (currently not displayed anywhere)
@@ -147,7 +147,7 @@ public class ProgressGraphScreen extends Screen {
     }
 
     private void initMessage() {
-        this.widgetMessage = new StringWidget(Component.translatable(LangKeys.GUI_TRAINER_CARD_LOADING).append("..."), this.font).alignCenter();
+        this.widgetMessage = new AutoScaledStringWidget(Component.translatable(LangKeys.GUI_TRAINER_CARD_LOADING).append("..."), this.font).alignCenter();
         this.widgetMessage.setWidth(this.width);
         this.widgetMessage.setHeight(this.height);
         this.addRenderableOnly(this.widgetMessage);
@@ -201,7 +201,7 @@ public class ProgressGraphScreen extends Screen {
                         this.mc.execute(() -> {
                             if(!this.closed) {
                                 this.widgetMessage.visible = false;
-                                this.mc.getTextureManager().register(GRAPH_TEXTURE_PATH, (this.graphTexture = new DynamicTexture(image)));
+                                this.mc.getTextureManager().register(GRAPH_TEXTURE_PATH, (this.graphTexture = new DynamicTexture(() -> "rct progress graph", image)));
                             }
                         });
                     }
@@ -243,16 +243,16 @@ public class ProgressGraphScreen extends Screen {
         this.removeWidget(this.widgetKeyToggleIds);
         this.removeWidget(this.widgetKeyReturn);
 
-        this.widgetSeriesState = new StringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
-        this.widgetOffsetX = new StringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
-        this.widgetOffsetY = new StringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
-        this.widgetZoom = new StringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
-        this.widgetKeyReset = new StringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
-        this.widgetKeyZoomIn = new StringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
-        this.widgetKeyZoomOut = new StringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
-        this.widgetKeyPan = new StringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
-        this.widgetKeyToggleIds = new StringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
-        this.widgetKeyReturn = new StringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
+        this.widgetSeriesState = new AutoScaledStringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
+        this.widgetOffsetX = new AutoScaledStringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
+        this.widgetOffsetY = new AutoScaledStringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
+        this.widgetZoom = new AutoScaledStringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
+        this.widgetKeyReset = new AutoScaledStringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
+        this.widgetKeyZoomIn = new AutoScaledStringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
+        this.widgetKeyZoomOut = new AutoScaledStringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
+        this.widgetKeyPan = new AutoScaledStringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
+        this.widgetKeyToggleIds = new AutoScaledStringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
+        this.widgetKeyReturn = new AutoScaledStringWidget(0, 0, this.width, this.font.lineHeight, Component.empty(), this.font).alignLeft();
 
         this.addRenderableOnly(this.widgetSeriesState);
         this.addRenderableOnly(this.widgetOffsetX);
@@ -266,12 +266,12 @@ public class ProgressGraphScreen extends Screen {
         this.addRenderableOnly(this.widgetKeyReturn);
 
         // static messages (bottom left)
-        this.widgetKeyReset.setMessage(Component.literal("<").append(styleKeyName(InputConstants.getKey(KEY_RESET, 0).getDisplayName().copy())).append(">: ").append(Component.translatable(LangKeys.GUI_DESCRIPTION_PROGRESS_GRAPH_RESET_VIEW)));
+        this.widgetKeyReset.setMessage(Component.literal("<").append(styleKeyName(InputConstants.getKey("key.keyboard.r").getDisplayName().copy())).append(">: ").append(Component.translatable(LangKeys.GUI_DESCRIPTION_PROGRESS_GRAPH_RESET_VIEW)));
         this.widgetKeyReturn.setMessage(Component.literal("<").append(styleKeyName(this.mc.options.keyInventory.getTranslatedKeyMessage().copy())).append(">: ").append(Component.translatable(LangKeys.GUI_DESCRIPTION_PROGRESS_GRAPH_RETURN)));
         this.widgetKeyPan.setMessage(Component.literal("<").append(Component.translatable(LangKeys.GUI_TRAINER_CARD_HOLD)).append(" ").append(styleKeyName(Component.translatable(LangKeys.GUI_MOUSE_LEFT))).append(">: ").append(Component.translatable(LangKeys.GUI_DESCRIPTION_PROGRESS_GRAPH_PAN_VIEW)));
-        this.widgetKeyToggleIds.setMessage(Component.literal("<").append(styleKeyName(InputConstants.getKey(KEY_TOGGLE_IDS, 0).getDisplayName().copy())).append(">: ").append(Component.translatable(LangKeys.GUI_DESCRIPTION_PROGRESS_GRAPH_TOGGLE_IDS)));
-        this.widgetKeyZoomIn.setMessage(Component.literal("<").append(styleKeyName(InputConstants.getKey(KEY_ZOOM_IN, 0).getDisplayName().copy())).append("/").append(styleKeyName(Component.translatable(LangKeys.GUI_MOUSE_WHEEL))).append(">: ").append(Component.translatable(LangKeys.GUI_DESCRIPTION_PROGRESS_GRAPH_ZOOM_IN)));
-        this.widgetKeyZoomOut.setMessage(Component.literal("<").append(styleKeyName(InputConstants.getKey(KEY_ZOOM_OUT, 0).getDisplayName().copy())).append("/").append(styleKeyName(Component.translatable(LangKeys.GUI_MOUSE_WHEEL))).append(">: ").append(Component.translatable(LangKeys.GUI_DESCRIPTION_PROGRESS_GRAPH_ZOOM_OUT)));
+        this.widgetKeyToggleIds.setMessage(Component.literal("<").append(styleKeyName(InputConstants.getKey("key.keyboard.t").getDisplayName().copy())).append(">: ").append(Component.translatable(LangKeys.GUI_DESCRIPTION_PROGRESS_GRAPH_TOGGLE_IDS)));
+        this.widgetKeyZoomIn.setMessage(Component.literal("<").append(styleKeyName(InputConstants.getKey("key.keyboard.page.up").getDisplayName().copy())).append("/").append(styleKeyName(Component.translatable(LangKeys.GUI_MOUSE_WHEEL))).append(">: ").append(Component.translatable(LangKeys.GUI_DESCRIPTION_PROGRESS_GRAPH_ZOOM_IN)));
+        this.widgetKeyZoomOut.setMessage(Component.literal("<").append(styleKeyName(InputConstants.getKey("key.keyboard.page.down").getDisplayName().copy())).append("/").append(styleKeyName(Component.translatable(LangKeys.GUI_MOUSE_WHEEL))).append(">: ").append(Component.translatable(LangKeys.GUI_DESCRIPTION_PROGRESS_GRAPH_ZOOM_OUT)));
 
         var x = PADDING;
         var y = this.height - 6 * this.font.lineHeight - PADDING;
@@ -319,17 +319,13 @@ public class ProgressGraphScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-        super.renderBackground(guiGraphics, mouseX, mouseY, delta);
+    public void extractBackground(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+        super.extractBackground(guiGraphics, mouseX, mouseY, delta);
 
         if(this.graphTexture != null) {
-            RenderSystem.enableBlend();
-            RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
             var w = this.graphTexture.getPixels().getWidth();
             var h = this.graphTexture.getPixels().getHeight();
-            guiGraphics.blit(GRAPH_TEXTURE_PATH, 0, 0, this.width, this.height, 0, 0, w, h, w, h);
-            RenderSystem.disableBlend();
-            RenderSystem.defaultBlendFunc();
+            guiGraphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, GRAPH_TEXTURE_PATH, 0, 0, 0.0F, 0.0F, this.width, this.height, w, h, 0xFFFFFFFF);
         }
     }
 
@@ -344,7 +340,8 @@ public class ProgressGraphScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
+        int keyCode = event.key();
         if(keyCode == KEY_ZOOM_IN) {
             this.updateZoom(ZOOM_STEP);
             this.updateInfoBar();
@@ -374,43 +371,49 @@ public class ProgressGraphScreen extends Screen {
             return true;
         }
 
-        if(this.mc.options.keyInventory.matches(keyCode, scanCode)) {
-            this.mc.setScreen(this.trainerCardScreen);
+        if(this.mc.options.keyInventory.matches(event)) {
+            this.mc.setScreenAndShow(this.trainerCardScreen);
             return true;
         }
 
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if(button == 0) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
+        if(button == InputConstants.MOUSE_BUTTON_LEFT) {
             this.dragging = true;
             this.dragStartX = (int)mouseX - this.offsetX;
             this.dragStartY = (int)mouseY - this.offsetY;
             return true;
         }
 
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if(button == 0) {
+    public boolean mouseReleased(MouseButtonEvent event) {
+        int button = event.button();
+        if(button == InputConstants.MOUSE_BUTTON_LEFT) {
             this.dragging = false;
             return true;
         }
 
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        double mouseX = event.x();
+        double mouseY = event.y();
         if(this.updateOffset(mouseX, mouseY)) {
             return true;
         }
 
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        return super.mouseDragged(event, dragX, dragY);
     }
 
     private float updateZoom(float add) {
@@ -464,7 +467,7 @@ public class ProgressGraphScreen extends Screen {
         for(int i = 0; i < pixels.length; i++) {
             var argb = pixels[i];
             var abgr = (argb & 0xFF00FF00) | ((argb & 0x00FF0000) >> 16) | ((argb & 0x000000FF) << 16);
-            nativeImage.setPixelRGBA(i % buffered.getWidth(), i / buffered.getWidth(), abgr);
+            nativeImage.setPixel(i % buffered.getWidth(), i / buffered.getWidth(), abgr);
         }
         
         return nativeImage;

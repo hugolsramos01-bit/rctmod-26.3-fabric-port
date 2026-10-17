@@ -78,7 +78,7 @@ public class RandomStrollThroughVillageGoal extends RandomStrollGoal {
 
     @Override
     public void start() {
-        var targetV = this.target.getCenter();
+        var targetV = Vec3.atCenterOf(this.target);
         this.idleTime = this.mob.getRandom().nextInt(MIN_IDLE_TIME, MAX_IDLE_TIME);
         this.strollTime = this.mob.getRandom().nextInt(MIN_STROLL_TIME, MAX_STROLL_TIME);
         this.idleTimer = 0;
@@ -136,7 +136,7 @@ public class RandomStrollThroughVillageGoal extends RandomStrollGoal {
 
     @Override
     protected Vec3 getPosition() {
-        return this.target != null ? target.getCenter() : null;
+        return this.target != null ? Vec3.atCenterOf(this.target) : null;
     }
 
     private boolean tryTargetInRandomSection() {
@@ -203,8 +203,8 @@ public class RandomStrollThroughVillageGoal extends RandomStrollGoal {
         BlockState bs;
 
         while(pUp.getY() - pos.getY() < 24 && pos.getY() - pDn.getY() < 24
-            && pUp.getY() <= level.getMaxBuildHeight()
-            && pDn.getY() >= level.getMinBuildHeight())
+            && pUp.getY() <= level.getMaxY()
+            && pDn.getY() >= level.getMinY())
         {
             bs = level.getBlockState(pUp);
 

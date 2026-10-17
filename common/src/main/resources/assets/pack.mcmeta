@@ -1,6 +1,13 @@
 {
-    "pack": {
-        "description": "${mod_name} resource pack.",
-        "pack_format": 34
-    }
+  "pack": {
+    "description": "${mod_name} resource pack.",
+    "min_format": [
+      97,
+      1
+    ],
+    "max_format": [
+      97,
+      1
+    ]
+  }
 }

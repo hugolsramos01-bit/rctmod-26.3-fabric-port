@@ -38,7 +38,11 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.redstone.Orientation;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -54,7 +58,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
@@ -63,21 +67,21 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class TrainerRepelRodBlock extends BaseEntityBlock implements SimpleWaterloggedBlock {
-    public static final MapCodec<TrainerRepelRodBlock> CODEC = TrainerRepelRodBlock.simpleCodec(TrainerRepelRodBlock::new);
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
-    public static final DirectionProperty FACING = BlockStateProperties.FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
 
     public TrainerRepelRodBlock() {
-        this(BlockBehaviour.Properties.ofFullCopy(Blocks.LIGHTNING_ROD));
-        this.registerDefaultState(this.stateDefinition.any()
-            .setValue(FACING, Direction.UP)
-            .setValue(WATERLOGGED, false)
-            .setValue(POWERED, false));
+        this(BlockBehaviour.Properties.ofFullCopy(Blocks.LIGHTNING_ROD.weathering().unaffected())
+            .setId(ResourceKey.create(Registries.BLOCK, ModRegistries.location("trainer_repel_rod"))));
     }
 
     public TrainerRepelRodBlock(Properties properties) {
         super(properties);
+        this.registerDefaultState(this.stateDefinition.any()
+            .setValue(FACING, Direction.UP)
+            .setValue(WATERLOGGED, false)
+            .setValue(POWERED, false));
     }
 
     @Override
@@ -96,12 +100,12 @@ public class TrainerRepelRodBlock extends BaseEntityBlock implements SimpleWater
     }
 
     @Override
-    protected BlockState updateShape(BlockState blockState, Direction direction, BlockState blockState2, LevelAccessor levelAccessor, BlockPos blockPos, BlockPos blockPos2) {
+    protected BlockState updateShape(BlockState blockState, LevelReader level, ScheduledTickAccess ticks, BlockPos blockPos, Direction direction, BlockPos blockPos2, BlockState blockState2, RandomSource random) {
         if(blockState.getValue(WATERLOGGED)) {
-            levelAccessor.scheduleTick(blockPos, Fluids.WATER, Fluids.WATER.getTickDelay(levelAccessor));
+            ticks.scheduleTick(blockPos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
         }
 
-        return super.updateShape(blockState, direction, blockState2, levelAccessor, blockPos, blockPos2);
+        return super.updateShape(blockState, level, ticks, blockPos, direction, blockPos2, blockState2, random);
     }
 
     @Override
@@ -126,12 +130,12 @@ public class TrainerRepelRodBlock extends BaseEntityBlock implements SimpleWater
     }
 
     @Override
-    protected void neighborChanged(BlockState blockState, Level level, BlockPos blockPos, Block block, BlockPos blockPos2, boolean bl) {
-        if(!level.isClientSide) {
+    protected void neighborChanged(BlockState blockState, Level level, BlockPos blockPos, Block block, Orientation orientation, boolean bl) {
+        if(!level.isClientSide()) {
             this.updatePowered(level, blockState, blockPos);
         }
         
-        super.neighborChanged(blockState, level, blockPos, block, blockPos2, bl);
+        super.neighborChanged(blockState, level, blockPos, block, orientation, bl);
     }
 
     @Override
@@ -184,14 +188,10 @@ public class TrainerRepelRodBlock extends BaseEntityBlock implements SimpleWater
         level.addParticle(DustParticleOptions.REDSTONE, d, e, f, 0.0, 0.0, 0.0);
     }
 
-    @Override
-    public MapCodec<? extends BaseEntityBlock> codec() {
-        return TrainerRepelRodBlock.CODEC;
-    }
 
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState blockState, BlockEntityType<T> blockEntityType) {
-        return TrainerRepelRodBlock.createTickerHelper(blockEntityType, ModRegistries.BlockEntityTypes.TRAINER_REPEL_ROD.get(), level.isClientSide ? TrainerRepelRodBlockEntity::clientTick : TrainerRepelRodBlockEntity::serverTick);
+        return TrainerRepelRodBlock.createTickerHelper(blockEntityType, ModRegistries.BlockEntityTypes.TRAINER_REPEL_ROD.get(), level.isClientSide() ? TrainerRepelRodBlockEntity::clientTick : TrainerRepelRodBlockEntity::serverTick);
     }
 
     private void updatePowered(Level level, BlockState blockState, BlockPos blockPos) {

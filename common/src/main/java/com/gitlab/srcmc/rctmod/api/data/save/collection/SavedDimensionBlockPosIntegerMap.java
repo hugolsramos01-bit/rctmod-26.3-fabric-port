@@ -28,9 +28,9 @@ package com.gitlab.srcmc.rctmod.api.data.save.collection;
 
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
-public class SavedDimensionBlockPosIntegerMap extends SavedMap<ResourceLocation, SavedBlockPosIntegerMap, CompoundTag> {
+public class SavedDimensionBlockPosIntegerMap extends SavedMap<Identifier, SavedBlockPosIntegerMap, CompoundTag> {
     public static SavedDimensionBlockPosIntegerMap of(CompoundTag tag, Provider provider) {
         var map = new SavedDimensionBlockPosIntegerMap();
         map.load(tag);
@@ -38,9 +38,9 @@ public class SavedDimensionBlockPosIntegerMap extends SavedMap<ResourceLocation,
     }
 
     public SavedDimensionBlockPosIntegerMap() {
-        super(k -> k.toString(), ResourceLocation::parse,
+        super(k -> k.toString(), Identifier::parse,
             v -> v.save(new CompoundTag(), null),
             t -> { var m = new SavedBlockPosIntegerMap(); m.load(t); return m; },
-            t -> t::put, t -> t::getCompound);
+            t -> t::put, t -> key -> t.getCompoundOrEmpty(key));
     }
 }

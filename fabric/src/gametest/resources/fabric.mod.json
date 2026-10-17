@@ -12,7 +12,8 @@
   "environment": "*",
   "entrypoints": {
     "fabric-gametest": [
-      "${group_id}.${mod_id}.fabric.RCTModGameTest"
+      "${group_id}.${mod_id}.fabric.RCTModGameTest",
+      "${group_id}.${mod_id}.fabric.RCTTrainerTickGameTest"
     ],
     "fabric-client-gametest": [
       "${group_id}.${mod_id}.fabric.client.RCTModClientGameTest"

@@ -60,7 +60,7 @@ public class TrainerRepelRodBlockEntity extends BlockEntity {
 
     @Override
     public void setRemoved() {
-        if(!this.level.isClientSide) {
+        if(!this.level.isClientSide()) {
             if(this.canSpawn) {
                 RCTMod.getInstance().getTrainerSpawner().markChunks(this.level, this.getBlockPos(), false);
             }

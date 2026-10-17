@@ -3,22 +3,18 @@
     "defeat_pokemon_trainer_cedric_4": {
       "conditions": {
         "count": 1,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [
           "pokemon_trainer_cedric_044e",
           "pokemon_trainer_cedric_044f",
           "pokemon_trainer_cedric_0450"
         ],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "rctmod:defeat_count"
     }
   },
   "display": {
     "announce_to_chat": false,
-    "background": null,
     "description": {
       "translate": "advancements.rctmod.defeat_pokemon_trainer_cedric_4.description"
     },

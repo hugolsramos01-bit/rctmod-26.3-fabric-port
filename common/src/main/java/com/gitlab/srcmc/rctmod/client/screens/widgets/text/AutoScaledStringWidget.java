@@ -27,8 +27,9 @@
 package com.gitlab.srcmc.rctmod.client.screens.widgets.text;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.StringWidget;
+import net.minecraft.client.gui.GuiGraphicsExtractor.HoveredTextEffects;
 import net.minecraft.network.chat.Component;
 
 public class AutoScaledStringWidget extends StringWidget {
@@ -50,6 +51,11 @@ public class AutoScaledStringWidget extends StringWidget {
     }
 
     @Override
+    public int getWidth() {
+        return this.width;
+    }
+
+    @Override
     public void setMessage(Component component) {
         var w = this.getWidth();
         var h = this.getHeight();
@@ -57,6 +63,9 @@ public class AutoScaledStringWidget extends StringWidget {
         var ch = this.getFont().lineHeight;
         this.autoScale = Math.min(cw > w ? w/(float)cw : 1f, ch > h ? h/(float)ch : 1f);
         super.setMessage(component);
+        // AbstractStringWidget in 26.3 resizes itself to the new text. These
+        // labels use the layout's reserved bounds for fitting and alignment.
+        this.setWidth(w);
     }
 
     public boolean getClip() {
@@ -141,7 +150,7 @@ public class AutoScaledStringWidget extends StringWidget {
     }
 
     @Override
-    public void renderWidget(GuiGraphics guiGraphics, int i, int j, float f) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int i, int j, float f) {
         var clip = this.clip;
         var scale = this.fit ? this.scale*this.autoScale : this.scale;
         var x = this.getX();
@@ -153,12 +162,12 @@ public class AutoScaledStringWidget extends StringWidget {
             guiGraphics.enableScissor(x, y, x + w, y + h);
         }
 
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(x + (w - this.getFont().width(this.getMessage())*scale)*halign, y + (h - this.getFont().lineHeight*scale)*valign, 0);
-        guiGraphics.pose().scale(scale, scale, 1f);
-        guiGraphics.pose().translate(-x, -y, 0);
-        guiGraphics.drawString(this.getFont(), this.getMessage(), x, y, this.getColor());
-        guiGraphics.pose().popPose();
+        guiGraphics.pose().pushMatrix();
+        guiGraphics.pose().translate(x + (w - this.getFont().width(this.getMessage())*scale)*halign, y + (h - this.getFont().lineHeight*scale)*valign);
+        guiGraphics.pose().scale(scale, scale);
+        guiGraphics.pose().translate(-x, -y);
+        guiGraphics.textRendererForWidget(this, HoveredTextEffects.TOOLTIP_AND_CURSOR).accept(x, y, this.getMessage());
+        guiGraphics.pose().popMatrix();
 
         if(clip) {
             guiGraphics.disableScissor();

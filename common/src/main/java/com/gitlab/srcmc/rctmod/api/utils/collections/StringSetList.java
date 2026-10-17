@@ -45,6 +45,6 @@ public class StringSetList extends ArrayList<Set<String>> {
     }
 
     public static Collection2dDeserializer<String, Set<String>, StringSetList> createDeserializer() {
-        return new Collection2dDeserializer<>(HashSet<String>::new, StringSetList::new);
+        return new Collection2dDeserializer<>(String.class, HashSet<String>::new, StringSetList::new);
     }
 }

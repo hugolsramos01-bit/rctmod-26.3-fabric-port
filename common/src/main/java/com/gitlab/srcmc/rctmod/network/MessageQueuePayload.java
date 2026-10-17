@@ -34,10 +34,10 @@ import com.gitlab.srcmc.rctmod.world.entities.TrainerMob.Message;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public record MessageQueuePayload(int entityId, Collection<Message> messages) implements CustomPacketPayload {
-    public static final Type<MessageQueuePayload> TYPE = new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ModCommon.MOD_ID, "message_queue"));
+    public static final Type<MessageQueuePayload> TYPE = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, "message_queue"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, MessageQueuePayload> CODEC = StreamCodec.of(
         (b, v) -> {

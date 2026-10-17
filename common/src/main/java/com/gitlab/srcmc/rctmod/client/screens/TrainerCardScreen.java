@@ -29,8 +29,11 @@ package com.gitlab.srcmc.rctmod.client.screens;
 import com.gitlab.srcmc.rctmod.api.RCTMod;
 import com.gitlab.srcmc.rctmod.api.utils.LangKeys;
 import com.gitlab.srcmc.rctmod.client.screens.widgets.PlayerInfoWidget;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public class TrainerCardScreen extends Screen {
@@ -41,50 +44,48 @@ public class TrainerCardScreen extends Screen {
 
     public TrainerCardScreen() {
         super(Component.translatable(LangKeys.GUI_TRAINER_CARD_TITLE));
-        var mc = Minecraft.getInstance();
-        this.font = mc.font;
     }
 
     @Override
     protected void init() {
         super.init();
 
-        var window = Minecraft.getInstance().getWindow();
-        this.width = window.getGuiScaledWidth();
-        this.height = window.getGuiScaledHeight();
-        
         var cfg = RCTMod.getInstance().getClientConfig();
         var pad = cfg.trainerCardPadding();
         var card_x = pad + (int)((this.width - (CARD_W + 2*pad))*cfg.trainerCardAlignmentX());
         var card_y = pad + (int)((this.height - (CARD_H + 2*pad))*cfg.trainerCardAlignmentY());
 
-        this.playerInfo = new PlayerInfoWidget(card_x, card_y, CARD_W, CARD_H, this.font);
+        this.playerInfo = new PlayerInfoWidget(card_x, card_y, CARD_W, CARD_H, this.font, this);
         this.addRenderableOnly(this.playerInfo);
         for(var r : this.playerInfo.getRenderableOnlies()) this.addRenderableOnly(r);
         for(var w : this.playerInfo.getRenderableWidgets()) this.addRenderableWidget(w);
     }
 
     @Override
-    public boolean keyPressed(int key, int scancode, int mods) {
+    public boolean keyPressed(KeyEvent keyEvent) {
         var mc = Minecraft.getInstance();
 
-        if(mc.options.keyInventory.matches(key, scancode)) {
-            mc.setScreen(null);
+        if(mc.options.keyInventory.matches(keyEvent)) {
+            mc.setScreenAndShow(null);
             return true;
         }
 
-        return super.keyPressed(key, scancode, mods);
+        return super.keyPressed(keyEvent);
     }
 
     @Override
-    public boolean mouseClicked(double d, double e, int i) {
-        if(i == 1) {
-            var mc = Minecraft.getInstance();
-            mc.setScreen(null);
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if(super.mouseClicked(event, doubleClick)) {
             return true;
         }
 
-        return super.mouseClicked(d, e, i);
+        if(event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+            var mc = Minecraft.getInstance();
+            mc.setScreenAndShow(null);
+            return true;
+        }
+
+        return false;
     }
 
     @Override

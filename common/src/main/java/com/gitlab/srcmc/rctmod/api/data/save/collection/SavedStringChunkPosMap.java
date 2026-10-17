@@ -31,22 +31,37 @@ import java.util.function.Function;
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.saveddata.SavedDataType;
+
+import com.gitlab.srcmc.rctmod.api.data.save.SavedDataCodecs;
 
 public class SavedStringChunkPosMap extends SavedMap<String, SavedStringChunkPosMap.ChunkPosDim, CompoundTag> {
+    private static final SavedDataType<SavedStringChunkPosMap> TYPE = createType();
+
+    private static SavedDataType<SavedStringChunkPosMap> createType() {
+        var fileName = SavedMap.filePath("spawn.chunks");
+        return SavedDataCodecs.type(fileName, SavedStringChunkPosMap::new,
+            SavedDataCodecs.codec(tag -> of(tag, null), data -> data.save(new CompoundTag(), null)));
+    }
+
+    public static SavedDataType<SavedStringChunkPosMap> type() {
+        return TYPE;
+    }
+
     public static class ChunkPosDim {
         public final ChunkPos pos;
-        public final ResourceLocation dim;
+        public final Identifier dim;
 
-        private ChunkPosDim(ChunkPos pos, ResourceLocation dim) {
+        private ChunkPosDim(ChunkPos pos, Identifier dim) {
             this.pos = pos;
             this.dim = dim;
         }
 
         public static ChunkPosDim of(Entity entity) {
-            return new ChunkPosDim(entity.chunkPosition(), entity.level().dimension().location());
+            return new ChunkPosDim(entity.chunkPosition(), entity.level().dimension().identifier());
         }
     }
 
@@ -59,7 +74,7 @@ public class SavedStringChunkPosMap extends SavedMap<String, SavedStringChunkPos
     public SavedStringChunkPosMap() {
         super(
             k -> k, t -> t,
-            v -> createTag(new int[]{v.pos.x, v.pos.z}, v.dim),
+            v -> createTag(new int[]{v.pos.x(), v.pos.z()}, v.dim),
             t -> createChunkPosDim(t),
             ct -> ct::put,
             ct -> {
@@ -72,7 +87,7 @@ public class SavedStringChunkPosMap extends SavedMap<String, SavedStringChunkPos
             });
     }
 
-    private static CompoundTag createTag(int[] pos, ResourceLocation dim) {
+    private static CompoundTag createTag(int[] pos, Identifier dim) {
         var t = new CompoundTag();
         t.putIntArray("pos", pos);
         t.putString("dim", dim != null ? dim.toString() : "");
@@ -80,8 +95,8 @@ public class SavedStringChunkPosMap extends SavedMap<String, SavedStringChunkPos
     }
 
     private static ChunkPosDim createChunkPosDim(CompoundTag t) {
-        var pos = t.getIntArray("pos");
-        var dim = t.getString("dim");
-        return new ChunkPosDim(new ChunkPos(pos[0], pos[1]), dim.isEmpty() ? null : ResourceLocation.parse(dim));
+        var pos = t.getIntArray("pos").orElse(new int[0]);
+        var dim = t.getStringOr("dim", "");
+        return new ChunkPosDim(new ChunkPos(pos[0], pos[1]), dim.isEmpty() ? null : Identifier.parse(dim));
     }
 }

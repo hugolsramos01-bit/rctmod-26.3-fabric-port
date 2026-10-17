@@ -73,7 +73,7 @@ public class PlayerState implements Serializable {
     private transient boolean isLoading;
 
     public static void initFor(Player player) {
-        if(player.level().isClientSide) {
+        if(player.level().isClientSide()) {
             if(!player.isLocalPlayer()) {
                 throw new IllegalArgumentException("Cannot initialize player state of other players on this client");
             }
@@ -86,7 +86,7 @@ public class PlayerState implements Serializable {
     }
 
     public static PlayerState get(Player player) {
-        if(player.level().isClientSide) {
+        if(player.level().isClientSide()) {
             if(!player.isLocalPlayer()) {
                 throw new IllegalArgumentException("Cannot retrieve player state of other players on this client");
             }
@@ -304,7 +304,7 @@ public class PlayerState implements Serializable {
         this.player = player;
         this.updated = this;
 
-        if(!player.level().isClientSide) {
+        if(!player.level().isClientSide()) {
             this.updateDefeatCounts();
         }
     }
@@ -347,7 +347,7 @@ public class PlayerState implements Serializable {
 
     private void updateDefeatCounts() {
         var tm = RCTMod.getInstance().getTrainerManager();
-        var overworld = this.player.getServer().overworld();
+        var overworld = this.player.level().getServer().overworld();
         List.copyOf(this.trainerDefeatCounts.keySet()).forEach(tid -> this.setDefeats(tid, 0));
         tm.getAllData(this.getCurrentSeries()).map(entry -> entry.getKey()).forEach(tid -> this.setDefeats(tid, tm.getBattleMemory(overworld, tid).getDefeatByCount(tid, this.player)));
     }

@@ -52,7 +52,7 @@ import com.gitlab.srcmc.rctmod.compat.TBCSCompat.WinCommandsDeserializer;
 import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.reflect.TypeToken;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 
 public class TrainerMobData implements IDataPackObject, Serializable {
@@ -93,8 +93,8 @@ public class TrainerMobData implements IDataPackObject, Serializable {
     private transient Supplier<TrainerType> lazyType;
 
     public TrainerMobData() {
-        this.textureResource = new RLWrapper(ResourceLocation.fromNamespaceAndPath(ModCommon.MOD_ID, "textures/" + DataPackManager.PATH_DEFAULT + ".png"));
-        this.lootTableResource = new RLWrapper(ResourceLocation.fromNamespaceAndPath(ModCommon.MOD_ID, DataPackManager.PATH_DEFAULT));
+        this.textureResource = new RLWrapper(Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, "textures/" + DataPackManager.PATH_DEFAULT + ".png"));
+        this.lootTableResource = new RLWrapper(Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, DataPackManager.PATH_DEFAULT));
         this.trainerTeam = new TrainerTeam();
         this.init();
     }
@@ -336,11 +336,11 @@ public class TrainerMobData implements IDataPackObject, Serializable {
         return Collections.unmodifiableMap(this.dialog);
     }
 
-    public ResourceLocation getTextureResource() {
+    public Identifier getTextureResource() {
         return this.textureResource.resourceLocation();
     }
 
-    public ResourceLocation getLootTableResource() {
+    public Identifier getLootTableResource() {
         return this.lootTableResource.resourceLocation();
     }
 
@@ -368,7 +368,7 @@ public class TrainerMobData implements IDataPackObject, Serializable {
         if(lootTableResource.isPresent()) {
             // the loot table is loaded by net.minecraft.world.level.storage.loot.LootDataManager
             // which resolves a 'shorthand' resource location automatically.
-            this.lootTableResource = new RLWrapper(ResourceLocation.fromNamespaceAndPath(ModCommon.MOD_ID, lootTableResource.get().getPath()
+            this.lootTableResource = new RLWrapper(Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, lootTableResource.get().getPath()
                 .replace("loot_table/", "")
                 .replace(".json", "")));
         }
@@ -393,15 +393,15 @@ public class TrainerMobData implements IDataPackObject, Serializable {
     class RLWrapper implements Serializable {
         private static final long serialVersionUID = 0L;
         
-        private transient Supplier<ResourceLocation> rlSup;
-        private transient ResourceLocation rl;
+        private transient Supplier<Identifier> rlSup;
+        private transient Identifier rl;
         private String namespace, path;
 
         public RLWrapper() {
             this(null);
         }
 
-        public RLWrapper(ResourceLocation rl) {
+        public RLWrapper(Identifier rl) {
             if(rl != null) {
                 this.namespace = rl.getNamespace();
                 this.path = rl.getPath();
@@ -416,14 +416,14 @@ public class TrainerMobData implements IDataPackObject, Serializable {
             this.init();
         }
 
-        public ResourceLocation resourceLocation() {
+        public Identifier resourceLocation() {
             return this.rlSup.get();
         }
 
         private void init() {
             this.rlSup = () -> {
                 if(this.rl == null) {
-                    this.rl = ResourceLocation.fromNamespaceAndPath(this.namespace, this.path);
+                    this.rl = Identifier.fromNamespaceAndPath(this.namespace, this.path);
                 }
                 
                 this.rlSup = () -> this.rl;

@@ -31,6 +31,6 @@ import net.minecraft.client.Minecraft;
 public class ScreenManager implements IScreenManager {
     @Override
     public void openTrainerCardScreen() {
-        Minecraft.getInstance().setScreen(new TrainerCardScreen());
+        Minecraft.getInstance().setScreenAndShow(new TrainerCardScreen());
     }
 }

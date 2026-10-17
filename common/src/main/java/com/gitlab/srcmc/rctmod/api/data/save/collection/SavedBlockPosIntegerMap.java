@@ -41,6 +41,6 @@ public class SavedBlockPosIntegerMap extends SavedMap<BlockPos, Integer, Integer
         super(k -> k.getX() + "," + k.getY() + "," + k.getZ(),
             t -> { var v = t.split(","); return new BlockPos(Integer.parseInt(v[0]), Integer.parseInt(v[1]), Integer.parseInt(v[2])); },
             v -> v, t -> t,
-            ct -> ct::putInt, ct -> ct::getInt);
+            ct -> ct::putInt, ct -> key -> ct.getIntOr(key, 0));
     }
 }

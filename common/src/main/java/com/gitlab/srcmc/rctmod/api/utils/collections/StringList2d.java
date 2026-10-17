@@ -44,6 +44,6 @@ public class StringList2d extends ArrayList<List<String>> {
     }
 
     public static Collection2dDeserializer<String, List<String>, StringList2d> createDeserializer() {
-        return new Collection2dDeserializer<>(ArrayList<String>::new, StringList2d::new);
+        return new Collection2dDeserializer<>(String.class, ArrayList<String>::new, StringList2d::new);
     }
 }

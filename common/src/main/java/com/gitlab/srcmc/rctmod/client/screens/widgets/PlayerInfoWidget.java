@@ -46,19 +46,19 @@ import com.gitlab.srcmc.rctmod.client.screens.widgets.text.AutoScaledStringWidge
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.PlayerFaceRenderer;
-import net.minecraft.client.gui.components.StringWidget;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.PlayerSkin;
 
 public class PlayerInfoWidget extends AbstractWidget {
     public enum Display { TRAINER_LIST, TRAINER_INFO, LOADING }
 
-    public static final ResourceLocation TRAINER_CARD_IMAGE_LOCATION = ResourceLocation.fromNamespaceAndPath(ModCommon.MOD_ID, "textures/gui/trainer_card.png");
+    public static final Identifier TRAINER_CARD_IMAGE_LOCATION = Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, "textures/gui/trainer_card.png");
     public static final int TRAINER_CARD_IMAGE_X = 0;
     public static final int TRAINER_CARD_IMAGE_Y = 0;
     public static final int TRAINER_CARD_IMAGE_W = 224;
@@ -116,12 +116,12 @@ public class PlayerInfoWidget extends AbstractWidget {
     public static final int LOADING_X = TRAINER_LIST_X;
     public static final int LOADING_Y = TRAINER_LIST_Y + TRAINER_LIST_H/2 - LOADING_H/2;
 
-    private StringWidget displayName;
-    private StringWidget levelCapLabel;
-    private StringWidget levelCapValue;
-    private StringWidget totalDefeatsLabel;
-    private StringWidget totalDefeatsValue;
-    private StringWidget loadingLabel;
+    private AutoScaledStringWidget displayName;
+    private AutoScaledStringWidget levelCapLabel;
+    private AutoScaledStringWidget levelCapValue;
+    private AutoScaledStringWidget totalDefeatsLabel;
+    private AutoScaledStringWidget totalDefeatsValue;
+    private AutoScaledStringWidget loadingLabel;
 
     private TrainerListWidget trainerList;
     private TrainerInfoWidget trainerInfo;
@@ -137,7 +137,8 @@ public class PlayerInfoWidget extends AbstractWidget {
     private Boolean trainerListShowUndefeated;
     private Component trainerListType;
 
-    private ResourceLocation skinLocation;
+    private PlayerSkin skin;
+    private final TrainerCardScreen parentScreen;
     private Font font;
 
     private List<TrainerType> trainerTypes;
@@ -146,15 +147,16 @@ public class PlayerInfoWidget extends AbstractWidget {
     private Display currentDisplay;
     private int loadingTick;
 
-    public PlayerInfoWidget(int x, int y, int w, int h, Font font) {
+    public PlayerInfoWidget(int x, int y, int w, int h, Font font, TrainerCardScreen parentScreen) {
         super(x, y, w, h, Component.empty());
         this.active = false;
         this.font = font;
+        this.parentScreen = parentScreen;
         this.displayName = new AutoScaledStringWidget(x + DISPLAY_NAME_X, y + DISPLAY_NAME_Y, DISPLAY_NAME_W, DISPLAY_NAME_H, Component.empty(), this.font).alignCenter().fitting(true);
         this.levelCapLabel = new AutoScaledStringWidget(x + LEVEL_CAP_X + LEVEL_CAP_PADDING, y + LEVEL_CAP_Y + LEVEL_CAP_H/8, LEVEL_CAP_W - LEVEL_CAP_PADDING - this.font.width("9999"), LEVEL_CAP_H, Component.translatable(LangKeys.GUI_TRAINER_CARD_LEVEL_CAP).withStyle(ChatFormatting.WHITE), this.font).alignLeft().fitting(true);
-        this.levelCapValue = new StringWidget(x + LEVEL_CAP_X, y + LEVEL_CAP_Y + LEVEL_CAP_H/8, LEVEL_CAP_W - LEVEL_CAP_PADDING, LEVEL_CAP_H, Component.empty(), this.font).alignRight();
+        this.levelCapValue = new AutoScaledStringWidget(x + LEVEL_CAP_X, y + LEVEL_CAP_Y + LEVEL_CAP_H/8, LEVEL_CAP_W - LEVEL_CAP_PADDING, LEVEL_CAP_H, Component.empty(), this.font).alignRight();
         this.totalDefeatsLabel = new AutoScaledStringWidget(x + TOTAL_DEFEATS_X + TOTAL_DEFEATS_PADDING, y + TOTAL_DEFEATS_Y + TOTAL_DEFEATS_H/8, TOTAL_DEFEATS_W - TOTAL_DEFEATS_PADDING - this.font.width("99999"), TOTAL_DEFEATS_H, Component.translatable(LangKeys.GUI_TRAINER_CARD_TOTAL).withStyle(ChatFormatting.WHITE), this.font).alignLeft().fitting(true);
-        this.totalDefeatsValue = new StringWidget(x + TOTAL_DEFEATS_X, y + TOTAL_DEFEATS_Y + TOTAL_DEFEATS_H/8, TOTAL_DEFEATS_W - TOTAL_DEFEATS_PADDING, TOTAL_DEFEATS_H, Component.empty(), this.font).alignRight();
+        this.totalDefeatsValue = new AutoScaledStringWidget(x + TOTAL_DEFEATS_X, y + TOTAL_DEFEATS_Y + TOTAL_DEFEATS_H/8, TOTAL_DEFEATS_W - TOTAL_DEFEATS_PADDING, TOTAL_DEFEATS_H, Component.empty(), this.font).alignRight();
         this.loadingLabel = new AutoScaledStringWidget(x + LOADING_X, y + LOADING_Y, LOADING_W, LOADING_H, Component.empty(), this.font).alignCenter().scaled(0.65f);
         this.trainerList = new TrainerListWidget(x + TRAINER_LIST_X, y + TRAINER_LIST_Y, TRAINER_LIST_W, TRAINER_LIST_H, font, this.sortedTrainerIds());
         this.trainerInfo = new TrainerInfoWidget(x + TRAINER_LIST_X, y + TRAINER_LIST_Y, TRAINER_LIST_W, TRAINER_LIST_H, font);
@@ -162,10 +164,7 @@ public class PlayerInfoWidget extends AbstractWidget {
 
         this.openProgressGraph = Button.builder(Component.empty(), b -> {
             var mc = Minecraft.getInstance();
-            
-            if(mc.screen instanceof TrainerCardScreen trainerCardScreen) {
-                mc.setScreen(new ProgressGraphScreen(trainerCardScreen));
-            }
+            mc.setScreenAndShow(new ProgressGraphScreen(this.parentScreen));
         }).bounds(x + PROGRESS_GRAPH_X, y + PROGRESS_GRAPH_Y, PROGRESS_GRAPH_W, PROGRESS_GRAPH_H).build();
 
         this.showUndefeated = CycleButton.create(
@@ -365,7 +364,7 @@ public class PlayerInfoWidget extends AbstractWidget {
 
     private void initPlayerInfo() {
         var mc = Minecraft.getInstance();
-        this.skinLocation = mc.player.getSkin().texture();
+        this.skin = mc.player.getSkin();
         this.displayName.setMessage(Component.literal(mc.player.getDisplayName().getString()).withStyle(ChatFormatting.ITALIC).withStyle(ChatFormatting.WHITE));
     }
 
@@ -415,11 +414,11 @@ public class PlayerInfoWidget extends AbstractWidget {
     }
 
     @Override
-    protected void renderWidget(GuiGraphics guiGraphics, int i, int j, float f) {
-        guiGraphics.blit(TRAINER_CARD_IMAGE_LOCATION, this.getX(), this.getY(), TRAINER_CARD_IMAGE_X, TRAINER_CARD_IMAGE_Y, TRAINER_CARD_IMAGE_W, TRAINER_CARD_IMAGE_H);
+    protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int i, int j, float f) {
+        guiGraphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, TRAINER_CARD_IMAGE_LOCATION, this.getX(), this.getY(), TRAINER_CARD_IMAGE_X, TRAINER_CARD_IMAGE_Y, TRAINER_CARD_IMAGE_W, TRAINER_CARD_IMAGE_H, 256, 256);
 
-        if(this.skinLocation != null) {
-            PlayerFaceRenderer.draw(guiGraphics, this.skinLocation, this.getX() + SKIN_X, this.getY() + SKIN_Y, SKIN_SIZE);
+        if(this.skin != null) {
+            PlayerFaceExtractor.extractRenderState(guiGraphics, this.skin, this.getX() + SKIN_X, this.getY() + SKIN_Y, SKIN_SIZE);
         }
     }
 

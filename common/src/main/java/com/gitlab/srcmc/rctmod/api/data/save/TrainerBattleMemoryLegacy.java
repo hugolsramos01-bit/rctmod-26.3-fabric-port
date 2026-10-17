@@ -35,17 +35,26 @@ import com.gitlab.srcmc.rctmod.api.data.sync.PlayerState;
 
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.saveddata.SavedData;
 
 class TrainerBattleMemoryLegacy extends SavedData {
     public static final int VERSION = 0;
+    private static final SavedDataType<TrainerBattleMemoryLegacy> TYPE = SavedDataCodecs.type(
+        "legacy/trainers-memory", TrainerBattleMemoryLegacy::new,
+        SavedDataCodecs.codec(tag -> of(tag, null), data -> data.save(new CompoundTag(), null)));
     
     Map<UUID, Integer> defeatedBy = new HashMap<>();
 
+    static SavedDataType<TrainerBattleMemoryLegacy> type() {
+        // Used only to decode this legacy file; it is never registered in storage under this ID.
+        return TYPE;
+    }
+
     public static TrainerBattleMemoryLegacy of(CompoundTag tag, Provider provider) {
         var tbm = new TrainerBattleMemoryLegacy();
-        tag.getAllKeys().forEach(key -> tbm.defeatedBy.put(UUID.fromString(key), tag.getInt(key)));
+        tag.keySet().forEach(key -> tbm.defeatedBy.put(UUID.fromString(key), tag.getIntOr(key, 0)));
         return tbm;
     }
 
@@ -91,7 +100,6 @@ class TrainerBattleMemoryLegacy extends SavedData {
         return count == null ? 0 : count;
     }
 
-    @Override
     public CompoundTag save(CompoundTag compoundTag, Provider provider) {
         this.defeatedBy.forEach((uuid, count) -> compoundTag.putInt(uuid.toString(), count));
         return compoundTag;

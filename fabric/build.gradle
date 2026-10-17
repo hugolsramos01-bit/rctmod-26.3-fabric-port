@@ -1,6 +1,10 @@
+import net.fabricmc.loom.build.nesting.NestableJarGenerationTask
+import net.fabricmc.loom.task.NestJarsAction
+import net.fabricmc.loom.util.ModPlatform
+
 plugins {
-    id 'com.github.johnrengelman.shadow'
-    id "org.jetbrains.kotlin.jvm" version "2.2.20"
+    id 'com.gradleup.shadow'
+    id "org.jetbrains.kotlin.jvm" version "2.4.20"
 }
 
 architectury {
@@ -9,6 +13,12 @@ architectury {
 }
 
 configurations {
+    // Dependencies that must ship inside the installable combined mod jar.
+    distributionLibraries {
+        canBeResolved = true
+        canBeConsumed = false
+    }
+
     common {
         canBeResolved = true
         canBeConsumed = false
@@ -27,50 +37,50 @@ configurations {
 }
 
 dependencies {
-    modImplementation "net.fabricmc:fabric-loader:$rootProject.fabric_loader_version"
+    implementation "net.fabricmc:fabric-loader:$rootProject.fabric_loader_version"
 
     // Fabric API. This is technically optional, but you probably want it anyway.
-    modImplementation "net.fabricmc.fabric-api:fabric-api:$rootProject.fabric_api_version"
+    implementation "net.fabricmc.fabric-api:fabric-api:$rootProject.fabric_api_version"
 
     // Architectury API. This is optional, and you can comment it out if you don't need it.
-    modImplementation "dev.architectury:architectury-fabric:$rootProject.architectury_api_version"
+    implementation "dev.architectury:architectury-fabric:$rootProject.architectury_api_version"
 
     // Cobblemon
-    modImplementation "com.cobblemon:fabric:$rootProject.cobblemon_version"
-    implementation "org.jetbrains.kotlin:kotlin-reflect:2.2.20"
+    implementation "com.cobblemon:fabric:$rootProject.cobblemon_version:dev-runtime"
+    implementation "org.jetbrains.kotlin:kotlin-reflect:2.4.20"
 
-    // Cobblemon dev dependencies
-    modRuntimeOnly("org.graalvm.js:js:22.3.0")
-    modRuntimeOnly("org.graalvm.sdk:graal-sdk:22.3.0")
-    modRuntimeOnly("org.graalvm.regex:regex:22.3.0")
-    modRuntimeOnly("org.graalvm.truffle:truffle-api:22.3.0")
-    modRuntimeOnly("com.ibm.icu:icu4j:71.1")
+    // Cobblemon's dev-slim artifact leaves MoLang outside the jar. Graal/Mongo/Kotlin
+    // versions come from Cobblemon's published POM, matching its Java 25 runtime.
+    runtimeOnly "local.com.bedrockk:molang:1.1.20"
 
-    common(project(path: ':common', configuration: 'namedElements')) { transitive false }
-    shadowBundle project(path: ':common', configuration: 'transformProductionFabric')
+    implementation(project(':common'))
+    shadowBundle(project(':common')) { transitive = false }
 
     // JGraphT
     implementation "org.jgrapht:jgrapht-core:$rootProject.jgrapht_version"
     implementation "org.jgrapht:jgrapht-ext:$rootProject.jgrapht_version"
+    // JGraphX is referenced directly by common GraphUtils and must also be on
+    // the Fabric development runtime classpath, independently of Loom's include.
+    implementation "com.github.vlsi.mxgraph:jgraphx:$rootProject.jgraphx_version"
     include "org.jgrapht:jgrapht-core:$rootProject.jgrapht_version"
     include "org.jgrapht:jgrapht-ext:$rootProject.jgrapht_version"
     include "com.github.vlsi.mxgraph:jgraphx:$rootProject.jgraphx_version"
 
+    // Build an installable JAR from the combined shadow artifact. Keeping these
+    // dependencies transitive nests JGraphT's required jheaps and apfloat jars
+    // at the versions resolved by the JGraphT POM.
+    distributionLibraries "org.jgrapht:jgrapht-core:$rootProject.jgrapht_version"
+    distributionLibraries "org.jgrapht:jgrapht-ext:$rootProject.jgrapht_version"
+    distributionLibraries "com.github.vlsi.mxgraph:jgraphx:$rootProject.jgraphx_version"
+
     // Forge Config Port
-    modImplementation "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${fcap_version}"
+    implementation "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${fcap_version}"
 
     // Radical Cobblemon Trainers API
-    modImplementation "curse.maven:radical-cobblemon-trainers-api-1152792:${rctapi_fabric_version}"
+    implementation "com.gitlab.srcmc:rctapi-fabric-26.3:$rootProject.rctapi_version"
 
-    // Mod Menu (tests only)
-    modRuntimeOnly "curse.maven:modmenu-308702:${modmenu_version}"
-
-    // MaLiLib + LiteMatica (tests only)
-    modRuntimeOnly "curse.maven:malilib-303119:${malilib_version}"
-    modRuntimeOnly "curse.maven:litematica-308892:${litematica_version}"
-
-    // Trainer Battle Commands (test, optional in production)
-    modRuntimeOnly "curse.maven:tbcs-1172731:${tbcs_fabric_version}"
+    // Development-only mods built for older Minecraft versions are omitted from
+    // the 26.3 Loom runtime until compatible builds are available.
 
     // modRuntimeOnly "curse.maven:simpletms-tms-and-trs-for-cobblemon-959184:${simpletms_fabric_version}"
     // modRuntimeOnly "curse.maven:pkgbadges-889895:${pkgbadges_fabric_version}"
@@ -90,6 +100,18 @@ fabricApi {
 		enableClientGameTests = true // Default is true
 		eula = true // By setting this to true, you agree to the Minecraft EULA.
 	}
+}
+
+// TransformerRuntime 5.2.92 retains non-daemon remapping pools after the
+// automatic client test exits (confirmed by JFR). This task uses Fabric DLI
+// directly: its runtime dependencies already contain their Fabric variants,
+// and RCT/Cobblemon do not require Architectury's dynamic class transforms.
+// Keep the normal development launcher on runClient and the other run tasks.
+tasks.named('runClientGameTest') {
+    mainClass.set('net.fabricmc.devlaunchinjector.Main')
+    if (providers.gradleProperty('rctClientFocus').isPresent()) {
+        systemProperty 'rct.client.focus', providers.gradleProperty('rctClientFocus').get()
+    }
 }
 
 processGametestResources {
@@ -119,6 +141,25 @@ shadowJar {
     archiveClassifier = 'dev-shadow'
 }
 
-remapJar {
-    input.set shadowJar.archiveFile
+def prepareDistributionLibraries = tasks.register('prepareDistributionLibraries', NestableJarGenerationTask) {
+    from(configurations.distributionLibraries)
+    outputDirectory.set(layout.buildDirectory.dir('distributionLibraries'))
+    uncompressNestedJars.set(false)
+}
+
+def installableDevJar = tasks.register('installableDevJar', Jar) { jarTask ->
+    group = 'build'
+    description = 'Builds an installable development JAR with nested JGraphT runtime libraries.'
+    dependsOn tasks.shadowJar, prepareDistributionLibraries
+    archiveBaseName.set(base.archivesName.get())
+    archiveClassifier.set('dev-installable')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(tasks.shadowJar.archiveFile.map { zipTree(it) })
+    def nestedJars = files(prepareDistributionLibraries.flatMap { it.outputDirectory })
+        .asFileTree.matching { include '*.jar' }
+    NestJarsAction.addToTask(jarTask, nestedJars, ModPlatform.FABRIC)
+}
+
+tasks.named('assemble') {
+    dependsOn installableDevJar
 }

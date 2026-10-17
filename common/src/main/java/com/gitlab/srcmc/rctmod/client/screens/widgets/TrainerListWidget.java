@@ -40,10 +40,12 @@ import com.gitlab.srcmc.rctmod.api.data.pack.TrainerType;
 import com.gitlab.srcmc.rctmod.api.data.sync.PlayerState;
 import com.gitlab.srcmc.rctmod.api.service.TrainerManager;
 import com.gitlab.srcmc.rctmod.client.screens.widgets.text.MultiStyleStringWidget;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Style;
 
 public class TrainerListWidget extends TrainerDataWidget {
@@ -73,7 +75,7 @@ public class TrainerListWidget extends TrainerDataWidget {
             this.isObfuscated = state == EntryState.DISCOVERED_KEY || state == EntryState.HIDDEN_KEY;
         }
 
-        public void render(GuiGraphics guiGraphics, int x, int y, float f) {
+        public void render(GuiGraphicsExtractor guiGraphics, int x, int y, float f) {
             if(this.state == EntryState.DISCOVERED_KEY  && ticks != this.currentTicks && ticks % OBFUSCATION_INTERVAL_TICKS == 0) {
                 this.isObfuscated = !this.isObfuscated;
                 this.currentTicks = ticks;
@@ -90,9 +92,9 @@ public class TrainerListWidget extends TrainerDataWidget {
                 this.count.setStyle(0);
             }
 
-            this.number.render(guiGraphics, x, y, f);
-            this.name.render(guiGraphics, x, y, f);
-            this.count.render(guiGraphics, x, y, f);
+            this.number.extractRenderState(guiGraphics, x, y, f);
+            this.name.extractRenderState(guiGraphics, x, y, f);
+            this.count.extractRenderState(guiGraphics, x, y, f);
         }
 
         public boolean isMouseOver(double localX, double localY) {
@@ -119,7 +121,7 @@ public class TrainerListWidget extends TrainerDataWidget {
             this.pages = pages;
             this.playerState = PlayerState.get(mc.player);
             this.tdm = RCTMod.getInstance().getTrainerManager();
-            this.w = (int)((getWidth() - totalInnerPadding())/INNER_SCALE);
+            this.w = (int)((getWidth() - 8)/INNER_SCALE);
             this.h = TrainerListWidget.this.entryHeight;
         }
 
@@ -179,7 +181,10 @@ public class TrainerListWidget extends TrainerDataWidget {
                 .addStyle(Style.EMPTY.withObfuscated(true))
                 .addStyle(Style.EMPTY.withColor(ChatFormatting.RED).withObfuscated(true))
                 .scrolling().alignLeft();
-            var countWidget = new MultiStyleStringWidget(TrainerListWidget.this, this.x, this.y, this.w, this.h,
+            // The native scrollbar lives inside this widget and is rendered after its contents.
+            // Keep a padding-width gap before it so right-aligned counts remain visible.
+            var countWidth = Math.max(0, this.w - (int)Math.ceil(scrollbarWidth()/INNER_SCALE));
+            var countWidget = new MultiStyleStringWidget(TrainerListWidget.this, this.x, this.y, countWidth, this.h,
                     defeatCount > 9000 ? toComponent(" >9k") :
                     defeatCount > 999 ? toComponent(((defeatCount % 1000) != 0 ? " >" : " ") + (defeatCount/1000) + "k") :
                     toComponent(" " + defeatCount), font)
@@ -292,18 +297,18 @@ public class TrainerListWidget extends TrainerDataWidget {
     }
 
     @Override
-    protected int getInnerHeight() {
-        return (int)(this.innerHeight*INNER_SCALE);
+    protected int innerContentHeight() {
+        return this.innerHeight;
     }
 
     private void updateInnerHeight() {
         this.innerHeight = Math.max(
-            this.getHeight() - this.totalInnerPadding(),
+            (int)((this.getHeight() - 8)/INNER_SCALE),
             this.pages.getOrDefault(this.page, List.of()).size()*this.entryHeight);
     }
 
     @Override
-    protected void renderPage(GuiGraphics guiGraphics, int x, int y, float f) {
+    protected void renderPage(GuiGraphicsExtractor guiGraphics, int x, int y, float f) {
         this.hovered = null;
 
         for(var entry : this.pages.getOrDefault(this.page, List.of())) {
@@ -316,16 +321,30 @@ public class TrainerListWidget extends TrainerDataWidget {
     }
 
     @Override
-    public boolean mouseClicked(double x, double y, int i) {
-        if(super.mouseClicked(x, y, i)) {
-            if(this.trainerClickedHandler != null && this.selected != null) {
-                this.trainerClickedHandler.accept(this.selected.trainerNr, this.selected.trainerId, this.selected.state);
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if(super.mouseClicked(event, doubleClick)) {
+            var clicked = this.entryAt(event.x(), event.y());
+            if(event.button() == InputConstants.MOUSE_BUTTON_LEFT && this.trainerClickedHandler != null && clicked != null) {
+                this.trainerClickedHandler.accept(clicked.trainerNr, clicked.trainerId, clicked.state);
             }
 
             return true;
         }
 
         return false;
+    }
+
+    private Entry entryAt(double x, double y) {
+        if(!this.isMouseOver(x, y) || this.isOverScrollbar(x, y)) {
+            return null;
+        }
+
+        var localX = this.localX(x);
+        var localY = this.localY(y);
+        return this.pages.getOrDefault(this.page, List.of()).stream()
+            .filter(entry -> entry.isMouseOver(localX, localY))
+            .findFirst()
+            .orElse(null);
     }
 
     private void updateEntries() {

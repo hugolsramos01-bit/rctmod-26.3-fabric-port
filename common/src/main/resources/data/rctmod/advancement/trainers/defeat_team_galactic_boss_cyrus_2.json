@@ -3,20 +3,16 @@
     "defeat_team_galactic_boss_cyrus_2": {
       "conditions": {
         "count": 1,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [
           "team_galactic_boss_cyrus_041b"
         ],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "rctmod:defeat_count"
     }
   },
   "display": {
     "announce_to_chat": true,
-    "background": null,
     "description": {
       "translate": "advancements.rctmod.defeat_team_galactic_boss_cyrus_2.description"
     },

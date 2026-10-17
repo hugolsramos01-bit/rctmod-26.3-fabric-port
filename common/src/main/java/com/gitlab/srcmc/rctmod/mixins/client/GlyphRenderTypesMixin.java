@@ -38,8 +38,8 @@ import com.gitlab.srcmc.rctmod.world.entities.TrainerMob.Message.SpeechBubble;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.font.GlyphRenderTypes;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.resources.Identifier;
 
 @Mixin(GlyphRenderTypes.class)
 public class GlyphRenderTypesMixin {
@@ -59,7 +59,7 @@ public class GlyphRenderTypesMixin {
 
     // registers custom render type for glyphs of speech_bubble font
     @Inject(method = "createForColorTexture", at = @At("RETURN"), cancellable = true, remap = true)
-    private static void inject$createForColorTexture(ResourceLocation resourceLocation, CallbackInfoReturnable<GlyphRenderTypes> cir) {
+    private static void inject$createForColorTexture(Identifier resourceLocation, CallbackInfoReturnable<GlyphRenderTypes> cir) {
         if(resourceLocation.toString().startsWith(SpeechBubble.FONT.toString())) {
             GLYPH_RENDER_TYPES.put(cir.getReturnValue(), SpeechBubbleRenderTypes.text(resourceLocation));
         }

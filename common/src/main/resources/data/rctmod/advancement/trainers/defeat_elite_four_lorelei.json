@@ -3,21 +3,17 @@
     "defeat_elite_four_lorelei": {
       "conditions": {
         "count": 1,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [
           "elite_four_lorelei_004e",
           "elite_four_lorelei_004d"
         ],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "rctmod:defeat_count"
     }
   },
   "display": {
     "announce_to_chat": false,
-    "background": null,
     "description": {
       "translate": "advancements.rctmod.defeat_elite_four_lorelei.description"
     },

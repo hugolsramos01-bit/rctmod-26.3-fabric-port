@@ -39,6 +39,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 
 public class ForceIntoBattleGoal extends Goal {
@@ -78,19 +79,28 @@ public class ForceIntoBattleGoal extends Goal {
             var lookAtContext = this.initContext();
             Entity lookAt = null;
 
-            if(lookAtContext != null) {
+            if(lookAtContext != null && this.mob.level() instanceof ServerLevel serverLevel) {
                 if(this.mob.getTarget() != null) {
                     lookAt = this.mob.getTarget();
                 }
 
                 if(this.lookAtType == Player.class) {
-                    lookAt = this.mob.level().getNearestPlayer(lookAtContext, this.mob, this.mob.getX(), this.mob.getEyeY(), this.mob.getZ());
+                    lookAt = serverLevel.players().stream()
+                        .filter(player -> lookAtContext.test(serverLevel, this.mob, player))
+                        .min((first, second) -> Double.compare(
+                            first.distanceToSqr(this.mob.getX(), this.mob.getEyeY(), this.mob.getZ()),
+                            second.distanceToSqr(this.mob.getX(), this.mob.getEyeY(), this.mob.getZ())))
+                        .orElse(null);
                 } else {
                     double d = this.mob.getForceBattleMaxDistance();
 
-                    lookAt = this.mob.level().getNearestEntity(
-                        this.mob.level().getEntitiesOfClass(this.lookAtType, this.mob.getBoundingBox().inflate(d, BB_HEIGHT, d), le -> true),
-                        lookAtContext, this.mob, this.mob.getX(), this.mob.getEyeY(), this.mob.getZ());
+                    lookAt = serverLevel.getEntitiesOfClass(
+                        this.lookAtType, this.mob.getBoundingBox().inflate(d, BB_HEIGHT, d), le -> true).stream()
+                        .filter(entity -> lookAtContext.test(serverLevel, this.mob, entity))
+                        .min((first, second) -> Double.compare(
+                            first.distanceToSqr(this.mob.getX(), this.mob.getEyeY(), this.mob.getZ()),
+                            second.distanceToSqr(this.mob.getX(), this.mob.getEyeY(), this.mob.getZ())))
+                        .orElse(null);
                 }
 
                 if(lookAt instanceof Player player) {
@@ -128,7 +138,9 @@ public class ForceIntoBattleGoal extends Goal {
             // test if target is looking at this mob
             var from = this.lookAt.getEyePosition();
             var to = from.add(this.lookAt.getForward().scale(this.mob.getForceBattleMaxDistance()));
-            var hit = ProjectileUtil.getEntityHitResult(this.mob.level(), this.lookAt, from, to, AABB.ofSize(from, 0.15, 0.15, 0.15).expandTowards(to.subtract(from)), e -> true);
+            var hit = ProjectileUtil.getEntityHitResult(this.mob.level(), this.lookAt, from, to,
+                AABB.ofSize(from, 0.15, 0.15, 0.15).expandTowards(to.subtract(from)), e -> true,
+                ProjectileUtil.DEFAULT_ENTITY_HIT_RESULT_MARGIN);
 
             if(hit == null || hit.getEntity() != this.mob) {
                 if(this.mob.getRandom().nextFloat() < CANCEL_PROBABILITY) {
@@ -159,7 +171,7 @@ public class ForceIntoBattleGoal extends Goal {
         return this.lookAtType == Player.class
             ? TargetingConditions.forNonCombat()
                 .range((double)this.mob.getForceBattleMaxDistance())
-                .selector(le -> EntitySelector.notRiding(mob).test(le))
+                .selector((target, serverLevel) -> EntitySelector.notRiding(mob).test(target))
             : TargetingConditions.forNonCombat()
                 .range((double)this.mob.getForceBattleMaxDistance());
     }

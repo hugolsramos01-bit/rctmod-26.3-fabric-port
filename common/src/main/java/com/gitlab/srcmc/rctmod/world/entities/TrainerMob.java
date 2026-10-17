@@ -67,13 +67,14 @@ import dev.architectury.networking.NetworkManager;
 import net.minecraft.client.gui.Font;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -96,13 +97,13 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.PanicGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
-import net.minecraft.world.entity.monster.Evoker;
-import net.minecraft.world.entity.monster.Illusioner;
-import net.minecraft.world.entity.monster.Pillager;
+import net.minecraft.world.entity.monster.illager.Evoker;
+import net.minecraft.world.entity.monster.illager.Illusioner;
+import net.minecraft.world.entity.monster.illager.Pillager;
 import net.minecraft.world.entity.monster.Vex;
-import net.minecraft.world.entity.monster.Vindicator;
+import net.minecraft.world.entity.monster.illager.Vindicator;
 import net.minecraft.world.entity.monster.Zoglin;
-import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.npc.Npc;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
@@ -121,7 +122,7 @@ public class TrainerMob extends PathfinderMob implements Npc {
         .of(TrainerMob::new, MobCategory.MISC)
         .noSummon()
         .canSpawnFarFromPlayer()
-        .sized(0.6F, 1.95F).build("trainer");
+        .sized(0.6F, 1.95F).build(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, "trainer")));
 
     static final int TICKS_TO_DESPAWN = 600;
     static final int TICKS_TO_DETACH = 600;
@@ -171,6 +172,7 @@ public class TrainerMob extends PathfinderMob implements Npc {
         return Mob.createMobAttributes()
             .add(Attributes.MOVEMENT_SPEED, 0.5)
             .add(Attributes.FOLLOW_RANGE, 48.0)
+            .add(Attributes.TEMPT_RANGE)
             .add(Attributes.MAX_HEALTH, 30);
     }
 
@@ -384,7 +386,7 @@ public class TrainerMob extends PathfinderMob implements Npc {
         var showColors = true;
         var showItalic = false;
 
-        if(level.isClientSide) {
+        if(level.isClientSide()) {
             var cfg = RCTMod.getInstance().getClientConfig();
             var ps = PlayerState.get(ModCommon.localPlayer());
             showSymbols = cfg.showTrainerTypeSymbols();
@@ -418,7 +420,7 @@ public class TrainerMob extends PathfinderMob implements Npc {
     public void setTrainerId(String trainerId) {
         var level = this.level();
 
-        if(!level.isClientSide) {
+        if(!level.isClientSide()) {
             var currentId = this.getTrainerId();
 
             if(!Objects.equals(currentId, trainerId)) {
@@ -438,8 +440,8 @@ public class TrainerMob extends PathfinderMob implements Npc {
                 this.udpateCustomName();
             } else {
                 var text = Text.translatable(LangKeys.COMMANDS_ERRORS_INVALID_TRAINER_ID);
-                ModCommon.LOG.warn(text.getComponent(trainerId, this.getStringUUID(), this.blockPosition().toShortString(), this.level().dimension().location().toString()).getString());
-                ChatUtils.broadcastError(this.getServer(), text, 2, trainerId, this.getStringUUID(), this.blockPosition().toShortString(), this.level().dimension().location().toString());
+                ModCommon.LOG.warn(text.getComponent(trainerId, this.getStringUUID(), this.blockPosition().toShortString(), this.level().dimension().identifier().toString()).getString());
+                ChatUtils.broadcastError(this.level().getServer(), text, 2, trainerId, this.getStringUUID(), this.blockPosition().toShortString(), this.level().dimension().identifier().toString());
             }
         } catch(IllegalArgumentException e) {
             ModCommon.LOG.error(String.format("Invalid trainer id '%s' (%s)", trainerId, this.getStringUUID()), e);
@@ -453,7 +455,7 @@ public class TrainerMob extends PathfinderMob implements Npc {
     public void setHomePos(BlockPos blockPos) {
         var level = this.level();
 
-        if(!level.isClientSide) {
+        if(!level.isClientSide()) {
             var currentHome = this.getHomePos();
 
             if(!Objects.equals(currentHome, blockPos)) {
@@ -478,7 +480,7 @@ public class TrainerMob extends PathfinderMob implements Npc {
     public void finishBattle(TrainerBattle battle, boolean defeated) {
         var level = this.level();
 
-        if(!level.isClientSide && this.isInBattle()) {
+        if(!level.isClientSide() && this.isInBattle()) {
             var mobTr = RCTMod.getInstance().getTrainerManager().getData(this);
             var opponent = this.getOpponent();
 
@@ -539,7 +541,7 @@ public class TrainerMob extends PathfinderMob implements Npc {
         }
     }
 
-    protected void dropBattleLoot(ResourceLocation lootTableResource, Player player) {
+    protected void dropBattleLoot(Identifier lootTableResource, Player player) {
         var level = this.level();
         var lootTable = level.getServer().reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, lootTableResource));
         var builder = (new LootParams.Builder((ServerLevel)level))
@@ -553,7 +555,7 @@ public class TrainerMob extends PathfinderMob implements Npc {
 
         lootTable.getRandomItems(
             builder.create(LootContextParamSets.ENTITY),
-            this.getLootTableSeed(), this::spawnAtLocation);
+            this.getLootTableSeed(), stack -> this.spawnAtLocation((ServerLevel)level, stack));
     }
 
     @Override
@@ -567,7 +569,7 @@ public class TrainerMob extends PathfinderMob implements Npc {
         super.tick();
         var level = this.level();
 
-        if(!level.isClientSide) {
+        if(!level.isClientSide()) {
             if(this.cooldown > 0) {
                 this.cooldown--;
             } else if(this.extraCooldown > 0) {
@@ -617,7 +619,7 @@ public class TrainerMob extends PathfinderMob implements Npc {
     public InteractionResult mobInteract(Player player, InteractionHand interactionHand) {
         var level = this.level();
 
-        if(!level.isClientSide) {
+        if(!level.isClientSide()) {
             var tm = RCTMod.getInstance().getTrainerManager();
 
             if(!tm.isReloadRequired() && !tm.isLoading() && PlayerState.get(player) != null) {
@@ -625,7 +627,7 @@ public class TrainerMob extends PathfinderMob implements Npc {
             }
         }
 
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
     }
 
     @Override
@@ -644,16 +646,14 @@ public class TrainerMob extends PathfinderMob implements Npc {
             var tm = RCTMod.getInstance().getTrainerManager();
             var tmd = tm.getData(this);
 
-            this.setTarget(this.level()
-                .getNearbyPlayers(
-                    TargetingConditions
-                        .forNonCombat()
-                        .ignoreLineOfSight()
-                        .selector(p -> PlayerState.get((Player)p).getLevelCap() >= tmd.getRequiredLevelCap((Player)p)
-                            && !this.wasDefeatedBy(p.getUUID())
-                            && !this.wasVictoriousAgainst(p.getUUID())),
-                    this, this.getBoundingBox().inflate(MAX_PLAYER_TRACKING_RANGE))
-                .stream()
+            var serverLevel = (ServerLevel)this.level();
+            var conditions = TargetingConditions.forNonCombat().ignoreLineOfSight().selector((target, level) -> {
+                var player = (Player)target;
+                return PlayerState.get(player).getLevelCap() >= tmd.getRequiredLevelCap(player)
+                    && !this.wasDefeatedBy(player.getUUID())
+                    && !this.wasVictoriousAgainst(player.getUUID());
+            });
+            this.setTarget(serverLevel.getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(MAX_PLAYER_TRACKING_RANGE), player -> conditions.test(serverLevel, this, player)).stream()
                     .min((p1, p2) -> Integer.compare(Math.abs(tm.getPlayerLevel(p1) - tmd.getRequiredLevelCap((Player)p1)), Math.abs(tm.getPlayerLevel(p2) - tmd.getRequiredLevelCap((Player)p2))))
                     .orElse(null));
         }
@@ -694,12 +694,12 @@ public class TrainerMob extends PathfinderMob implements Npc {
     }
 
     @Override
-    public boolean saveAsPassenger(CompoundTag tag) {
+    public boolean saveAsPassenger(ValueOutput tag) {
         return this.isPersistenceRequired() && super.saveAsPassenger(tag);
     }
 
     @Override
-    public boolean canChangeDimensions(Level level1, Level level2) {
+    public boolean canTeleport(Level level1, Level level2) {
         return false;
     }
 
@@ -741,7 +741,7 @@ public class TrainerMob extends PathfinderMob implements Npc {
     }
     
     @Override
-    public void addAdditionalSaveData(CompoundTag compoundTag) {
+    public void addAdditionalSaveData(ValueOutput compoundTag) {
         super.addAdditionalSaveData(compoundTag);
         compoundTag.putInt("Cooldown", this.getCooldown());
         compoundTag.putString("TrainerId", this.getTrainerId());
@@ -753,33 +753,23 @@ public class TrainerMob extends PathfinderMob implements Npc {
         }
 
         if(this.originPlayer != null) {
-            compoundTag.putUUID("OriginPlayer", this.originPlayer);
+            compoundTag.store("OriginPlayer", net.minecraft.core.UUIDUtil.CODEC, this.originPlayer);
         }
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compoundTag) {
+    public void readAdditionalSaveData(ValueInput compoundTag) {
         super.readAdditionalSaveData(compoundTag);
 
-        if(compoundTag.contains("Cooldown")) {
-            this.cooldown = compoundTag.getInt("Cooldown");
-        }
+        compoundTag.getInt("Cooldown").ifPresent(value -> this.cooldown = value);
 
-        if(compoundTag.contains("TrainerId")) {
-            this.setTrainerId(compoundTag.getString("TrainerId"));
-        }
+        compoundTag.getString("TrainerId").ifPresent(this::setTrainerId);
 
-        if(compoundTag.contains("HomePos")) {
-            this.setHomePos(BlockPos.of(compoundTag.getLong("HomePos")));
-        }
+        compoundTag.getLong("HomePos").ifPresent(value -> this.setHomePos(BlockPos.of(value)));
 
-        if(compoundTag.contains("OriginPlayer")) {
-            this.setOriginPlayer(compoundTag.getUUID("OriginPlayer"));
-        }
+        compoundTag.read("OriginPlayer", net.minecraft.core.UUIDUtil.CODEC).ifPresent(this::setOriginPlayer);
 
-        if(compoundTag.contains("Persistent")) {
-            this.setPersistent(compoundTag.getBoolean("Persistent"));
-        }
+        this.setPersistent(compoundTag.getBooleanOr("Persistent", false));
     }
 
     @Override
@@ -787,7 +777,7 @@ public class TrainerMob extends PathfinderMob implements Npc {
         super.aiStep();
         var level = this.level();
 
-        if(!level.isClientSide && this.isAlive()) {
+        if(!level.isClientSide() && this.isAlive()) {
             if(this.random.nextInt(400) == 0 && this.deathTime == 0) {
                this.heal(1);
             }
@@ -840,14 +830,15 @@ public class TrainerMob extends PathfinderMob implements Npc {
     }
 
     private void checkDespawnNearAfkPlayers() {
-        if(!this.isPersistenceRequired() && this.tickCount % AFK_CHECK_INTERVAL_TICKS == 0) {
+        if(!this.isInBattle() && !this.isPersistenceRequired() && this.tickCount % AFK_CHECK_INTERVAL_TICKS == 0) {
             if(this.nearestAfkCheckCount >= AFK_CHECK_MAX_COUNT) {
                 this.discard();
                 return;
             }
 
-            var level = this.level();
-            List<PlayerTransform> nextTransforms = level.getNearbyPlayers(TargetingConditions.forNonCombat(), this, this.getHitbox().inflate(RCTMod.getInstance().getServerConfig().maxHorizontalDistanceToPlayers()))
+            var level = (ServerLevel)this.level();
+            var conditions = TargetingConditions.forNonCombat();
+            List<PlayerTransform> nextTransforms = level.getEntitiesOfClass(Player.class, this.getHitbox().inflate(RCTMod.getInstance().getServerConfig().maxHorizontalDistanceToPlayers()), player -> conditions.test(level, this, player))
                 .stream().limit(AFK_PLAYER_MAX_COUNT)
                 .sorted((p1, p2) -> Integer.compare(p1.getId(), p2.getId()))
                 .map(PlayerTransform::new).toList();
@@ -866,7 +857,7 @@ public class TrainerMob extends PathfinderMob implements Npc {
     private void checkDespawnIfUnseen() {
         var maxUnseenTicks = RCTMod.getInstance().getServerConfig().despawnTicksIfUnseen();
 
-        if(maxUnseenTicks > 0 && !this.isPersistenceRequired() && this.tickCount % UNSEEN_CHECK_INTERVAL_TICKS == 0)  {
+        if(maxUnseenTicks > 0 && !this.isInBattle() && !this.isPersistenceRequired() && this.tickCount % UNSEEN_CHECK_INTERVAL_TICKS == 0)  {
             if(this.level().players().stream().anyMatch(p -> this.hasLineOfSight(p))) {
                 this.lastTimeSeen = this.tickCount;
             } else if((this.tickCount - this.lastTimeSeen) > maxUnseenTicks) {
@@ -906,7 +897,7 @@ public class TrainerMob extends PathfinderMob implements Npc {
     }
 
     public void setMessages(Collection<Message> messages) {
-        if(this.level().isClientSide) {
+        if(this.level().isClientSide()) {
             this.messageQueue = new LinkedList<>(messages);
 
             if(!this.messageQueue.isEmpty()) {
@@ -916,7 +907,7 @@ public class TrainerMob extends PathfinderMob implements Npc {
     }
 
     public boolean addMessage(String langKey) {
-        if(!this.level().isClientSide) {
+        if(!this.level().isClientSide()) {
             var updated = false;
 
             if(this.messageQueue.size() < MAX_MESSAGE_QUEUE) {
@@ -931,7 +922,9 @@ public class TrainerMob extends PathfinderMob implements Npc {
             }
 
             if(updated) {
-                var players = this.level().getNearbyPlayers(TargetingConditions.forNonCombat().ignoreInvisibilityTesting(), this, this.getBoundingBox().inflate(Message.SYNC_DISTANCE));
+                var level = (ServerLevel)this.level();
+                var conditions = TargetingConditions.forNonCombat().ignoreInvisibilityTesting();
+                var players = level.getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(Message.SYNC_DISTANCE), player -> conditions.test(level, this, player));
                 this.messageSyncPlayers = new HashSet<>(players);
                 NetworkManager.sendToPlayers(players.stream().map(p -> (ServerPlayer)p).toList(), new MessageQueuePayload(this.getId(), this.messageQueue));
                 return true;
@@ -969,7 +962,7 @@ public class TrainerMob extends PathfinderMob implements Npc {
 
         private static final float FADE_IN_RATIO = 3f; // of maxAge() (see MS_FADE)
         private static final String RESOURCE_CONTEXT = "speech_bubbles"; // see DataPackManager
-        private static final ResourceLocation FALLBACK_TEXTURE = ResourceLocation.parse("textures/block/red_stained_glass.png");
+        private static final Identifier FALLBACK_TEXTURE = Identifier.parse("textures/block/red_stained_glass.png");
 
         private final String langKey;
         private SpeechBubble bubble;
@@ -1040,7 +1033,7 @@ public class TrainerMob extends PathfinderMob implements Npc {
             public static final int MAX_WIDTH = 140; // TODO: client config?
             public static final int MIN_WIDTH = 48; // TODO: client config?
             public static final int MIN_HEIGHT = 24; // TODO: client config?
-            public static final ResourceLocation FONT = ResourceLocation.fromNamespaceAndPath(ModCommon.MOD_ID, "speech_bubble");
+            public static final Identifier FONT = Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, "speech_bubble");
 
             private static final int DEFAULT_TEXTURE_WIDTH = 160;
             private static final int DEFAULT_TEXTURE_HEIGHT = 92;
@@ -1052,12 +1045,12 @@ public class TrainerMob extends PathfinderMob implements Npc {
             public final float maxTextWidth;
             public final List<FormattedCharSequence> full;
             public final String text;
-            public final ResourceLocation texture;
+            public final Identifier texture;
             public final TextureInfo textureInfo;
             public final Font font;
             public final long createdAt;
 
-            public SpeechBubble(Font font, ResourceLocation texture) {
+            public SpeechBubble(Font font, Identifier texture) {
                 this.font = font;
                 this.texture = texture;
                 this.full = font.split(component(), MAX_WIDTH);
@@ -1112,7 +1105,7 @@ public class TrainerMob extends PathfinderMob implements Npc {
                         StringBuilder::new,
                         StringBuilder::appendCodePoint,
                         StringBuilder::append)
-                    .toString()).withStyle(s -> s.withFont(FONT));
+                    .toString()).withStyle(s -> s.withFont(new net.minecraft.network.chat.FontDescription.Resource(FONT)));
 
                 return this.font.split(current, MAX_WIDTH);
             }

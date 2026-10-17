@@ -1,17 +1,9 @@
 {
   "key": {
-    "G": {
-      "item": "minecraft:glass_pane"
-    },
-    "N": {
-      "item": "minecraft:name_tag"
-    },
-    "P": {
-      "item": "minecraft:paper"
-    },
-    "R": {
-      "item": "minecraft:redstone"
-    }
+    "G": "minecraft:glass_pane",
+    "N": "minecraft:name_tag",
+    "P": "minecraft:paper",
+    "R": "minecraft:redstone"
   },
   "pattern": [
     "PPP",

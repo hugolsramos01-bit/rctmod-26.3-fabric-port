@@ -3,20 +3,16 @@
     "defeat_light_of_ruin_aklove_2": {
       "conditions": {
         "count": 1,
-        "entity": {
-          "type": null
-        },
         "trainer_ids": [
           "light_of_ruin_aklove_2_05c4"
         ],
-        "trainer_type": null
+        "trainer_type": ""
       },
       "trigger": "rctmod:defeat_count"
     }
   },
   "display": {
     "announce_to_chat": true,
-    "background": null,
     "description": {
       "translate": "advancements.rctmod.defeat_light_of_ruin_aklove_2.description"
     },

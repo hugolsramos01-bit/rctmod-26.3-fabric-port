@@ -26,10 +26,12 @@
   ],
   "depends": {
     "fabricloader": ">=${fabric_loader_version}",
-    "fabric": "*",
     "minecraft": "${minecraft_version}",
     "rctapi": ">=${rctapi_min_version}",
     "cobblemon": ">=${cobblemon_min_ver}",
-    "forgeconfigapiport": ">=${fcap_min_ver}"
+    "forgeconfigapiport": ">=${fcap_min_ver}",
+    "fabric-api": "*",
+    "java": ">=25",
+    "architectury": ">=${architectury_api_version}"
   }
 }
