@@ -100,7 +100,7 @@ O protocolo é incompatível com clientes RCT Mod anteriores: cliente e servidor
 
 ### Branches e dependências GitHub
 
-Os três projetos permanecem em repositórios separados e nenhum passo desta trilha usa `main`. RCTAPI e RCT Mod usam `codex/minecraft-26.3`; no Cobblemon, o port mais recente está em `codex/pokemon-model-culling-26.3` (`e7aaa66553`), enquanto `codex/minecraft-26.3` permanece no ancestral `35aa5c6068`. Não movi essa referência durante esta rodada para preservar alterações locais ainda não publicadas nesse checkout; portanto, a nomenclatura dos branches do Cobblemon ainda precisa ser consolidada. As coordenadas em uso são Cobblemon `1.8.2+26.3`, RCTAPI `0.16.2-beta-mc26.3-dev` e RCT Mod `0.19.2-beta-mc26.3-dev`.
+Os três projetos permanecem em repositórios separados e nenhum passo desta trilha usa `main`. RCTAPI e RCT Mod usam `codex/minecraft-26.3`. No Cobblemon, `codex/minecraft-26.3` foi avançado por fast-forward para `e7aaa66553`, o mesmo commit de `codex/pokemon-model-culling-26.3`; os nomes das branches remotas estão alinhados. Um checkout local antigo do Cobblemon ainda tem alterações não publicadas e ficou três commits atrás da referência remota; preserve-o e integre essas alterações antes de voltar a publicar por aquele checkout. As coordenadas em uso são Cobblemon `1.8.2+26.3`, RCTAPI `0.16.2-beta-mc26.3-dev` e RCT Mod `0.19.2-beta-mc26.3-dev`.
 
 ## Cartão, skin de NPC e geometria dos Pokémon — 13/10/2026
 
