@@ -35,6 +35,9 @@ dependencies {
 
     // Fabric JUnit Loader see: https://docs.fabricmc.net/develop/automatic-testing#setting-up-fabric-loader-junit (tests only)
     testImplementation "net.fabricmc:fabric-loader-junit:$rootProject.fabric_loader_version"
+    // Loader-backed tests also resolve Cobblemon's Fabric mod metadata.
+    testRuntimeOnly "net.fabricmc.fabric-api:fabric-api:$rootProject.fabric_api_version"
+    testRuntimeOnly "net.fabricmc:fabric-language-kotlin:1.14.1+kotlin.2.4.20"
 }
 
 test {

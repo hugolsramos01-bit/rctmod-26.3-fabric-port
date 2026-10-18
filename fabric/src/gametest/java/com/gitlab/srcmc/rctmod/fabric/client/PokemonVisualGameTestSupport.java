@@ -47,7 +47,23 @@ public final class PokemonVisualGameTestSupport {
                 client.options.setCameraType(CameraType.FIRST_PERSON);
                 return null;
             });
-            for (String properties : new String[] {"solosis level=14", "ponyta galarian=true level=41", "braviary level=40"}) {
+            for (String properties : new String[] {
+                "solosis level=14",
+                "duosion level=30",
+                "reuniclus level=50",
+                "ponyta galarian=true level=41",
+                "braviary level=40",
+                "sandygast level=20",
+                "pangoro level=30",
+                "druddigon level=30",
+                "dragonite level=30",
+                "charizard level=30",
+                "regieleki level=50",
+                "regigigas level=50",
+                "decidueye level=50",
+                "clawitzer level=50",
+                "eternatus level=50"
+            }) {
                 UUID id = world.getServer().computeOnServer(server -> {
                     var level = world.getConnection().getServerLevel();
                     var entity = PokemonProperties.Companion.parse(properties).createEntity(level);
@@ -81,9 +97,11 @@ public final class PokemonVisualGameTestSupport {
                         final int angle = view;
                         world.getServer().computeOnServer(server -> {
                             double radians = angle * Math.PI / 4;
+                            var pokemon = (PokemonEntity) world.getConnection().getServerLevel().getEntity(id);
+                            double cameraRadius = Math.max(2.4, Math.max(pokemon.getBbWidth(), pokemon.getBbHeight()) * 1.1);
                             world.getConnection().getServerPlayer().teleportTo(
-                                anchor.x + Math.sin(radians) * 2.4, anchor.y,
-                                anchor.z - Math.cos(radians) * 2.4);
+                                anchor.x + Math.sin(radians) * cameraRadius, anchor.y,
+                                anchor.z - Math.cos(radians) * cameraRadius);
                             return null;
                         });
                         context.waitTicks(8);
@@ -108,6 +126,13 @@ public final class PokemonVisualGameTestSupport {
                             context.takeScreenshot("world-flight-braviary-frame-" + frame);
                         }
                     }
+                    if (properties.startsWith("regieleki") || properties.startsWith("regigigas")) {
+                        String species = properties.split(" ")[0];
+                        for (int frame = 0; frame < 8; frame++) {
+                            context.waitTicks(4);
+                            context.takeScreenshot("world-emissive-" + species + "-frame-" + frame);
+                        }
+                    }
                 } finally {
                     world.getServer().computeOnServer(server -> {
                         var entity = world.getConnection().getServerLevel().getEntity(id);
@@ -116,7 +141,7 @@ public final class PokemonVisualGameTestSupport {
                     });
                 }
             }
-            System.out.println("[RCT GameTest] Captured Solosis, Galarian Ponyta and Braviary world geometry; visual inspection required");
+            System.out.println("[RCT GameTest] Captured eight-angle geometry for Solosis, Duosion, Reuniclus, Galarian Ponyta, Braviary, Sandygast, Pangoro, Druddigon, Dragonite, Charizard, Regieleki, Regigigas, Decidueye, Clawitzer and Eternatus; captured temporal emissive samples for Regieleki/Regigigas");
         }
     }
 }

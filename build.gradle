@@ -33,7 +33,7 @@ subprojects {
         maven {
             name = 'CobblemonDevDependencies'
             url = rootProject.file(providers.gradleProperty('cobblemon_deps_repository')
-                .getOrElse('../cobblemon-26.3-rct-port/deps')).toURI()
+                .getOrElse('../cobblemon-26.3-port/deps')).toURI()
         }
         
         // Add repositories to retrieve artifacts from in here.
