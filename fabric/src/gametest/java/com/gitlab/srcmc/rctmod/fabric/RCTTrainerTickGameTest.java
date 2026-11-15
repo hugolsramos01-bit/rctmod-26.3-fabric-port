@@ -42,6 +42,183 @@ import net.minecraft.world.phys.AABB;
 public final class RCTTrainerTickGameTest implements CustomTestMethodInvoker {
     private static final int TICK_COUNT = 20;
 
+    @GameTest(maxTicks = 400)
+    public void measureTargetSearchWithLoadedTrainers(net.minecraft.gametest.framework.GameTestHelper context) {
+        if (!Boolean.getBoolean("rct.perf.target")) { context.succeed(); return; }
+        var manager = RCTMod.getInstance().getTrainerManager();
+        var level = context.getLevel();
+        var trainers = new java.util.ArrayList<TrainerMob>();
+        var players = new java.util.ArrayList<net.minecraft.server.level.ServerPlayer>();
+        var channels = new java.util.ArrayList<io.netty.channel.embedded.EmbeddedChannel>();
+        try {
+            var candidate = findEligibleTrainer(manager);
+            for (int playerCount : new int[]{1, 2}) {
+                while (players.size() < playerCount) {
+                    var profile = new com.mojang.authlib.GameProfile(UUID.randomUUID(),
+                            "rctperf" + UUID.randomUUID().toString().substring(0, 7));
+                    var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
+                    var player = new net.minecraft.server.level.ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
+                    var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+                    channels.add(new io.netty.channel.embedded.EmbeddedChannel(connection));
+                    level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+                    player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                    if (players.stream().anyMatch(other -> other.getUUID().equals(player.getUUID())))
+                        throw new AssertionError("Benchmark players must have different UUIDs");
+                    if (PlayerState.get(player) == null) PlayerState.initFor(player);
+                    manager.getData(player).setCurrentSeries(candidate.seriesId());
+                    int cap = PlayerState.get(player).getLevelCap();
+                    if (cap < 1 || cap > 100) throw new AssertionError("Invalid player level cap: " + cap);
+                    int partyLevel = players.isEmpty() ? Math.max(1, cap - 20) : cap;
+                    var pokemon = PokemonProperties.Companion.parse("mewtwo level=" + partyLevel).create(player);
+                    Cobblemon.INSTANCE.getStorage().getParty(player).add(pokemon);
+                    player.setPos(Vec3.atCenterOf(context.absolutePos(new BlockPos(players.isEmpty() ? 5 : 250, 1, 5))));
+                    players.add(player);
+                }
+            }
+            for (int i = 0; i < 40; i++) {
+                var mob = ModRegistries.Entities.TRAINER.get().create(level, EntitySpawnReason.COMMAND);
+                if (mob == null) throw new AssertionError("Could not create benchmark trainer");
+                mob.setPos(Vec3.atCenterOf(context.absolutePos(new BlockPos(4, 1, 4))));
+                mob.setTrainerId(candidate.trainerId());
+                mob.setPersistent(true);
+                mob.setNoAi(true);
+                if (!level.addFreshEntity(mob)) throw new AssertionError("Could not add benchmark trainer");
+                trainers.add(mob);
+            }
+            // Entity section indexes update on world ticks after positioning.
+            context.runAfterDelay(3, () -> {
+                try {
+                    measureTargetPhase(trainers, players, 1);
+                    players.get(1).setPos(Vec3.atCenterOf(context.absolutePos(new BlockPos(6, 1, 5))));
+                    context.runAfterDelay(3, () -> {
+                        try { measureTargetPhase(trainers, players, 2); context.succeed(); }
+                        catch (ReflectiveOperationException | RuntimeException | Error ex) { context.fail(Component.literal(ex.toString())); }
+                        finally { cleanupTargetPerf(trainers, players, channels); }
+                    });
+                } catch (ReflectiveOperationException | RuntimeException | Error ex) {
+                    cleanupTargetPerf(trainers, players, channels);
+                    context.fail(Component.literal(ex.toString()));
+                }
+            });
+        } catch (RuntimeException | Error failure) {
+            cleanupTargetPerf(trainers, players, channels);
+            context.fail(Component.literal(failure.toString()));
+        }
+    }
+
+    private static void measureTargetPhase(List<TrainerMob> trainers,
+            List<net.minecraft.server.level.ServerPlayer> players, int playerCount) throws ReflectiveOperationException {
+        var method = TrainerMob.class.getDeclaredMethod("updateTarget");
+        method.setAccessible(true);
+        for (TrainerMob mob : trainers)
+            setIntField(mob, "tickCount", Boolean.getBoolean("rct.perf.legacy") ? 0
+                    : (int)Math.floorMod(-(long)mob.getUUID().hashCode(), 120));
+        var inRange = trainers.getFirst().level().getEntitiesOfClass(net.minecraft.world.entity.player.Player.class,
+                trainers.getFirst().getBoundingBox().inflate(128));
+        for (int i = 0; i < playerCount; i++)
+            if (!inRange.contains(players.get(i))) throw new AssertionError("Benchmark player is not indexed in range: " + i);
+        if (playerCount == 1 && inRange.contains(players.get(1)))
+            throw new AssertionError("Second benchmark player is unexpectedly in range");
+        for (int count : new int[]{1, 10, 40}) {
+            for (int warmup = 0; warmup < 20; warmup++)
+                for (int i = 0; i < count; i++) method.invoke(trainers.get(i));
+            if (trainers.getFirst().getTarget() == null) {
+                var player = players.getFirst();
+                int cap = PlayerState.get(player).getLevelCap();
+                int required = RCTMod.getInstance().getTrainerManager().getData(trainers.getFirst()).getRequiredLevelCap(player);
+                throw new AssertionError("No eligible benchmark player selected; cap=" + cap + " required=" + required
+                        + " visible=" + player.canBeSeenByAnyone() + " creative=" + player.isCreative()
+                        + " attackable=" + trainers.getFirst().canAttack(player) + " nearby=" + trainers.getFirst().level()
+                        .getEntitiesOfClass(net.minecraft.world.entity.player.Player.class, trainers.getFirst().getBoundingBox().inflate(128)).size());
+            }
+            var manager = RCTMod.getInstance().getTrainerManager();
+            var first = players.getFirst();
+            var expected = first;
+            if (playerCount == 2) {
+                var second = players.get(1);
+                var data = manager.getData(trainers.getFirst());
+                int firstScore = Math.abs(manager.getPlayerLevel(first) - data.getRequiredLevelCap(first));
+                int secondScore = Math.abs(manager.getPlayerLevel(second) - data.getRequiredLevelCap(second));
+                if (firstScore == secondScore) throw new AssertionError("Benchmark players need distinct target scores");
+                expected = firstScore < secondScore ? first : second;
+            }
+            if (trainers.getFirst().getTarget() != expected)
+                throw new AssertionError("Target selection changed for " + playerCount + " players");
+            long[] samples = new long[100];
+            for (int sample = 0; sample < samples.length; sample++) {
+                long started = System.nanoTime();
+                for (int i = 0; i < count; i++) method.invoke(trainers.get(i));
+                samples[sample] = System.nanoTime() - started;
+            }
+            java.util.Arrays.sort(samples);
+            System.out.printf(java.util.Locale.ROOT,
+                    "[RCT-TARGET-PERF] trainers=%d players=%d all_due_p50_ms=%.4f all_due_p95_ms=%.4f all_due_max_ms=%.4f%n",
+                    count, playerCount, samples[50] / 1e6, samples[95] / 1e6, samples[99] / 1e6);
+        }
+        for (int tick = 0; tick < 120; tick++) for (TrainerMob mob : trainers) {
+            mob.tickCount = tick;
+            method.invoke(mob);
+        }
+        long[] tickSamples = new long[240];
+        long total = 0;
+        for (int tick = 0; tick < tickSamples.length; tick++) {
+            long started = System.nanoTime();
+            for (TrainerMob mob : trainers) { mob.tickCount = tick; method.invoke(mob); }
+            tickSamples[tick] = System.nanoTime() - started;
+            total += tickSamples[tick];
+        }
+        java.util.Arrays.sort(tickSamples);
+        System.out.printf(java.util.Locale.ROOT,
+                "[RCT-TICK-PERF] trainers=%d players=%d ticks=240 total_ms=%.4f p95_ms=%.4f p995_ms=%.4f max_ms=%.4f%n",
+                trainers.size(), playerCount, total / 1e6, tickSamples[228] / 1e6,
+                tickSamples[238] / 1e6, tickSamples[239] / 1e6);
+    }
+
+    private static void cleanupTargetPerf(List<TrainerMob> trainers, List<net.minecraft.server.level.ServerPlayer> players,
+            List<io.netty.channel.embedded.EmbeddedChannel> channels) {
+        for (TrainerMob mob : trainers) { RCTMod.getInstance().getTrainerSpawner().unregister(mob); mob.discard(); }
+        for (var player : players) { player.level().getServer().getPlayerList().remove(player); player.discard(); }
+        channels.forEach(io.netty.channel.embedded.EmbeddedChannel::close);
+    }
+
+    @GameTest
+    public void targetingRunsOncePerIntervalWithPerTrainerPhase(net.minecraft.gametest.framework.GameTestHelper context) {
+        var level = context.getLevel();
+        var mob = new CountingTrainerMob(ModRegistries.Entities.TRAINER.get(), level);
+        try {
+            mob.setTrainerId(TrainerGameTestSupport.firstTrainerInLoadedSeries(RCTMod.getInstance().getTrainerManager()));
+            mob.updates = 0;
+            int first = -1;
+            for (int tick = 1; tick <= 240; tick++) {
+                int previous = mob.updates;
+                setIntField(mob, "tickCount", tick);
+                invokePrivate(mob, "updateTarget");
+                if (mob.updates != previous) {
+                    if (first < 0) first = tick;
+                    else if (tick - first != 120) throw new AssertionError("Target interval changed: " + first + ", " + tick);
+                }
+            }
+            if (mob.updates != 2) throw new AssertionError("Expected two target searches in 240 ticks, got " + mob.updates);
+            UUID newUuid = UUID.randomUUID();
+            mob.setUUID(newUuid);
+            mob.updates = 0;
+            int observed = -1;
+            for (int tick = 1; tick <= 120; tick++) {
+                int previous = mob.updates;
+                setIntField(mob, "tickCount", tick);
+                invokePrivate(mob, "updateTarget");
+                if (mob.updates != previous) observed = tick;
+            }
+            int phase = (int)Math.floorMod(-(long)newUuid.hashCode(), 120);
+            int expected = phase == 0 ? 120 : phase;
+            if (mob.updates != 1 || observed != expected)
+                throw new AssertionError("Changed UUID did not refresh target schedule: " + observed + " expected " + expected);
+            context.succeed();
+        } catch (ReflectiveOperationException | RuntimeException | Error failure) {
+            context.fail(Component.literal(failure.toString()));
+        } finally { mob.discard(); }
+    }
+
     @GameTest
     public void trainerMobTicksWithItsTemptRangeAttribute(net.minecraft.gametest.framework.GameTestHelper context) {
         var manager = RCTMod.getInstance().getTrainerManager();
@@ -962,6 +1139,13 @@ public final class RCTTrainerTickGameTest implements CustomTestMethodInvoker {
         private void setTestLootTableSeed(long seed) {
             this.testLootTableSeed = seed;
         }
+    }
+
+    private static final class CountingTrainerMob extends TrainerMob {
+        int updates;
+        private CountingTrainerMob(net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.PathfinderMob> type,
+                net.minecraft.world.level.Level level) { super(type, level); }
+        @Override public void setTarget(LivingEntity target) { updates++; super.setTarget(target); }
     }
 
     private static final class BattleGuardTrainerMob extends TrainerMob {

@@ -158,6 +158,8 @@ public class TrainerMob extends PathfinderMob implements Npc {
     private Message activeMessage;
     private int nearestAfkCheckCount;
     private int lastTimeSeen;
+    private UUID targetScheduleUuid;
+    private int targetSchedulePhase;
 
     protected TrainerMob(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -642,20 +644,39 @@ public class TrainerMob extends PathfinderMob implements Npc {
     }
 
     private void updateTarget() {
-        if(this.tickCount % TARGET_UPDATE_INTERVAL == 0) {
+        // Distribute trainers loaded in the same tick across the full interval.
+        UUID uuid = this.getUUID();
+        if (uuid != this.targetScheduleUuid) {
+            this.targetScheduleUuid = uuid;
+            this.targetSchedulePhase = (int)Math.floorMod(-(long)uuid.hashCode(), TARGET_UPDATE_INTERVAL);
+        }
+        if(Math.floorMod(this.tickCount, TARGET_UPDATE_INTERVAL) == this.targetSchedulePhase) {
             var tm = RCTMod.getInstance().getTrainerManager();
             var tmd = tm.getData(this);
-
             var serverLevel = (ServerLevel)this.level();
-            var conditions = TargetingConditions.forNonCombat().ignoreLineOfSight().selector((target, level) -> {
-                var player = (Player)target;
-                return PlayerState.get(player).getLevelCap() >= tmd.getRequiredLevelCap(player)
-                    && !this.wasDefeatedBy(player.getUUID())
-                    && !this.wasVictoriousAgainst(player.getUUID());
-            });
-            this.setTarget(serverLevel.getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(MAX_PLAYER_TRACKING_RANGE), player -> conditions.test(serverLevel, this, player)).stream()
-                    .min((p1, p2) -> Integer.compare(Math.abs(tm.getPlayerLevel(p1) - tmd.getRequiredLevelCap((Player)p1)), Math.abs(tm.getPlayerLevel(p2) - tmd.getRequiredLevelCap((Player)p2))))
-                    .orElse(null));
+            var conditions = TargetingConditions.forNonCombat().ignoreLineOfSight();
+            Player best = null;
+            int bestRequired = 0, bestScore = 0;
+            boolean bestScoreKnown = false;
+            for (Player player : serverLevel.getEntitiesOfClass(Player.class,
+                    this.getBoundingBox().inflate(MAX_PLAYER_TRACKING_RANGE),
+                    candidate -> conditions.test(serverLevel, this, candidate))) {
+                int cap = PlayerState.get(player).getLevelCap();
+                int required = tmd.getRequiredLevelCap(player);
+                if (cap < required || this.wasDefeatedBy(player.getUUID()) || this.wasVictoriousAgainst(player.getUUID())) continue;
+                if (best == null) {
+                    best = player;
+                    bestRequired = required;
+                    continue;
+                }
+                if (!bestScoreKnown) {
+                    bestScore = Math.abs(tm.getPlayerLevel(best) - bestRequired);
+                    bestScoreKnown = true;
+                }
+                int score = Math.abs(tm.getPlayerLevel(player) - required);
+                if (score < bestScore) { best = player; bestScore = score; }
+            }
+            this.setTarget(best);
         }
     }
 
