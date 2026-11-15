@@ -102,6 +102,17 @@ fabricApi {
 	}
 }
 
+loom.runs.named('gameTest') {
+    if (providers.gradleProperty('rctGameTestRunDir').isPresent())
+        runDir providers.gradleProperty('rctGameTestRunDir').get()
+    if (providers.gradleProperty('rctGameTestFilter').isPresent())
+        vmArg '-Dfabric-api.gametest.filter=' + providers.gradleProperty('rctGameTestFilter').get()
+    if (providers.gradleProperty('rctTargetPerf').isPresent())
+        vmArg '-Drct.perf.target=true'
+    if (providers.gradleProperty('rctTargetLegacy').isPresent())
+        vmArg '-Drct.perf.legacy=true'
+}
+
 // TransformerRuntime 5.2.92 retains non-daemon remapping pools after the
 // automatic client test exits (confirmed by JFR). This task uses Fabric DLI
 // directly: its runtime dependencies already contain their Fabric variants,

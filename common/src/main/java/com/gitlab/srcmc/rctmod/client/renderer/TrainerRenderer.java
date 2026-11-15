@@ -22,15 +22,27 @@ import net.minecraft.resources.Identifier;
 
 public class TrainerRenderer extends HumanoidMobRenderer<TrainerMob, TrainerRenderer.TrainerRenderState, TrainerModel> {
     private static final Identifier FALLBACK_TEXTURE = Identifier.withDefaultNamespace("textures/entity/player/wide/steve.png");
+    private final TrainerModel classicModel;
+    private final TrainerModel slimModel;
+    private final TrainerAppearanceResolver appearances = new TrainerAppearanceResolver();
 
     public TrainerRenderer(EntityRendererProvider.Context context) {
         super(context, new TrainerModel(context.bakeLayer(ModelLayers.PLAYER)), 0.4f);
-        ArmorModelSet<HumanoidModel<TrainerRenderState>> armorModels = ArmorModelSet.bake(
-            ModelLayers.PLAYER_ARMOR,
-            context.getModelSet(),
-            part -> new HumanoidModel<TrainerRenderState>(part));
-        this.addLayer(new HumanoidArmorLayer<TrainerRenderState, TrainerModel, HumanoidModel<TrainerRenderState>>(
-            this, armorModels, context.getEquipmentRenderer()));
+        classicModel = this.model;
+        slimModel = new TrainerModel(context.bakeLayer(ModelLayers.PLAYER_SLIM));
+        for (boolean slim : new boolean[] {false, true}) {
+            ArmorModelSet<HumanoidModel<TrainerRenderState>> armorModels = ArmorModelSet.bake(
+                slim ? ModelLayers.PLAYER_SLIM_ARMOR : ModelLayers.PLAYER_ARMOR,
+                context.getModelSet(), part -> new HumanoidModel<TrainerRenderState>(part));
+            this.addLayer(new HumanoidArmorLayer<TrainerRenderState, TrainerModel, HumanoidModel<TrainerRenderState>>(
+                this, armorModels, context.getEquipmentRenderer()) {
+                @Override
+                public void submit(PoseStack poseStack, SubmitNodeCollector collector, int light,
+                                   TrainerRenderState state, float yRot, float xRot) {
+                    if (state.slim == slim) super.submit(poseStack, collector, light, state, yRot, xRot);
+                }
+            });
+        }
     }
 
     @Override
@@ -46,7 +58,10 @@ public class TrainerRenderer extends HumanoidMobRenderer<TrainerMob, TrainerRend
     @Override
     public void extractRenderState(TrainerMob mob, TrainerRenderState state, float partialTick) {
         super.extractRenderState(mob, state, partialTick);
-        state.texture = ModClient.RESOURCE_MANAGER.findResource(mob.getTrainerId(), "textures").orElse(FALLBACK_TEXTURE);
+        var appearance = appearances.resolve(ModClient.RESOURCE_MANAGER
+            .findResource(mob.getTrainerId(), "textures").orElse(FALLBACK_TEXTURE));
+        state.texture = appearance.texture();
+        state.slim = appearance.slim();
         state.speechBubble = mob.getActiveMessage() == null ? null : mob.getActiveMessage().bubble(mob, this.getFont());
     }
 
@@ -57,12 +72,14 @@ public class TrainerRenderer extends HumanoidMobRenderer<TrainerMob, TrainerRend
 
     @Override
     public void submit(TrainerRenderState state, PoseStack poseStack, SubmitNodeCollector collector, net.minecraft.client.renderer.state.level.CameraRenderState cameraState) {
+        this.model = state.slim ? slimModel : classicModel;
         super.submit(state, poseStack, collector, cameraState);
         SpeechBubbleRenderHelper.submit(state.speechBubble, state, poseStack, collector, cameraState);
     }
 
     /** Render-state payload kept with the frame snapshot, rather than read during submit. */
     public static class TrainerRenderState extends HumanoidRenderState {
+        public boolean slim;
         public boolean showHat = true;
         public boolean showJacket = true;
         public boolean showLeftPants = true;
