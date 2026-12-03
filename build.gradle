@@ -83,6 +83,8 @@ subprojects {
     }
 
     processResources {
+        // Invalidate expanded metadata when a new public build is versioned.
+        inputs.property('modVersion', rootProject.mod_version)
         from project(":common").sourceSets.main.resources
         
         filesMatching(['**/*.mods.toml', '**/pack.mcmeta', 'fabric.mod.json', '*.mixins.json']) {
