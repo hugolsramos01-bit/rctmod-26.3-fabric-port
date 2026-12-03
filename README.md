@@ -26,7 +26,8 @@ and server GameTests cover selected paths; this is not a test of a clean public
 The original [Mod Community License](LICENSE.txt) remains applicable. It is a
 source-available license and explicitly does not claim to be FOSS. Trainer
 textures and data remain those of the upstream project unless documented
-otherwise. Original project description follows.
+otherwise. See the [community port index](https://github.com/hugolsramos01-bit/cobblemon-26.3-ecosystem)
+for related projects. Original project description follows.
 
 ---
 
