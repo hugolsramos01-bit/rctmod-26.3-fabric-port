@@ -17,6 +17,12 @@ claimed here; see [the porting notes](PORTING-26.3.md) for source-build setup,
 test results and limitations. The Cobblemon 1.8.4 public combination requires
 its own validation. NeoForge and TBCS are not validated.
 
+On 2 December 2026, `:common:test`, `:fabric:installableDevJar` and
+`:fabric:runGameTest` passed from this source candidate with the locally
+prepared Cobblemon **1.8.2** development runtime and RCT API. The 19 unit tests
+and server GameTests cover selected paths; this is not a test of a clean public
+1.8.4 installation or a real-player multiplayer session.
+
 The original [Mod Community License](LICENSE.txt) remains applicable. It is a
 source-available license and explicitly does not claim to be FOSS. Trainer
 textures and data remain those of the upstream project unless documented
