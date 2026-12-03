@@ -12,8 +12,9 @@
 This port requires compatible 26.3 builds of [Cobblemon](https://github.com/hugolsramos01-bit/cobblemon-26.3-fabric-port),
 [RCT API](https://github.com/hugolsramos01-bit/rctapi-26.3-fabric-port),
 Fabric API, Architectury and Forge Config API Port. Builds made for Minecraft
-1.21.1 are not interchangeable with these ports. No public binary release is
-claimed here; see [the porting notes](PORTING-26.3.md) for source-build setup,
+1.21.1 are not interchangeable with these ports. An experimental
+[public.1 pre-release](https://github.com/hugolsramos01-bit/rctmod-26.3-fabric-port/releases/tag/rctmod-0.19.2-26.3-public.1)
+is available; see [the porting notes](PORTING-26.3.md) for source-build setup,
 test results and limitations. The Cobblemon 1.8.4 public combination requires
 its own validation. NeoForge and TBCS are not validated.
 
