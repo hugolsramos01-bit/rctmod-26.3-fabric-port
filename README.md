@@ -1,3 +1,29 @@
+# Radical Cobblemon Trainers — Fabric 26.3 community port
+
+> **Experimental source candidate.** This is an unofficial Minecraft 26.3 /
+> Fabric adaptation of [Radical Cobblemon Trainers](https://gitlab.com/srcmc/rct/mod)
+> by HDainester and contributors. It is not an official RCT release. Back up
+> worlds and use the same port build on every client and the server.
+
+| Minecraft | Loader | Java | Port baseline |
+| --- | --- | --- | --- |
+| 26.3 | Fabric 0.19.5+ | 25 | RCT 0.19.2-beta |
+
+This port requires compatible 26.3 builds of [Cobblemon](https://github.com/hugolsramos01-bit/cobblemon-26.3-fabric-port),
+[RCT API](https://github.com/hugolsramos01-bit/rctapi-26.3-fabric-port),
+Fabric API, Architectury and Forge Config API Port. Builds made for Minecraft
+1.21.1 are not interchangeable with these ports. No public binary release is
+claimed here; see [the porting notes](PORTING-26.3.md) for source-build setup,
+test results and limitations. The Cobblemon 1.8.4 public combination requires
+its own validation. NeoForge and TBCS are not validated.
+
+The original [Mod Community License](LICENSE.txt) remains applicable. It is a
+source-available license and explicitly does not claim to be FOSS. Trainer
+textures and data remain those of the upstream project unless documented
+otherwise. Original project description follows.
+
+---
+
 # Radical Cobblemon Trainers
 
 Over **1500** unique and **challenging** trainers, from the Pokemon ROM hacks *Radical Red* (v3.02) and *Unbound* (v2.0.3.2) as well as the main series games *Brilliant Diamond/Shining Pearl*, that will spawn naturally in your world.
