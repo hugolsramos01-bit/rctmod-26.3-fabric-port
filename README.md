@@ -5,6 +5,10 @@
 > by HDainester and contributors. It is not an official RCT release. Back up
 > worlds and use the same port build on every client and the server.
 
+> **Known issue in public.1:** a client may reject trainer-data synchronization
+> for teams with held-item entries. The public.2 candidate corrects this and
+> needs to be used on both client and server.
+
 | Minecraft | Loader | Java | Port baseline |
 | --- | --- | --- | --- |
 | 26.3 | Fabric 0.19.5+ | 25 | RCT 0.19.2-beta |
@@ -15,15 +19,16 @@ Fabric API, Architectury and Forge Config API Port. Builds made for Minecraft
 1.21.1 are not interchangeable with these ports. An experimental
 [public.1 pre-release](https://github.com/hugolsramos01-bit/rctmod-26.3-fabric-port/releases/tag/rctmod-0.19.2-26.3-public.1)
 is available; see [the porting notes](PORTING-26.3.md) for source-build setup,
-test results and limitations. The Cobblemon 1.8.4 public combination requires
-its own validation. NeoForge and TBCS are not validated.
+test results and limitations. NeoForge and TBCS are not validated.
 
 On 2 December 2026, `:common:test`, `:fabric:installableDevJar` and
 `:fabric:runGameTest` passed from this source candidate with the locally
 prepared Cobblemon **1.8.2** development runtime and RCT API. The `dev.public1`
-candidate uses a distinct internal version; 19 unit tests and 14 required
-server GameTests passed. These cover selected paths; this is not a test of a clean public
-1.8.4 installation or a real-player multiplayer session.
+candidate uses a distinct internal version. The public.2 source passed 19 unit
+tests and 15 required server GameTests, including a round-trip of all 1,559
+loaded trainers and their held items. An external offline client connected to
+a dedicated server and confirmed loading all 1,559 trainer records. These cover
+selected paths, not authenticated multiplayer or every trainer interaction.
 
 The original [Mod Community License](LICENSE.txt) remains applicable. It is a
 source-available license and explicitly does not claim to be FOSS. Trainer

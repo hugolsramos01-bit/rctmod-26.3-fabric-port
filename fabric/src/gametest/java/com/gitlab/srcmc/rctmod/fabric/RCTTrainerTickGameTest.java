@@ -40,6 +40,32 @@ import net.minecraft.world.phys.AABB;
 
 /** Keeps registered trainer entity types ticking so their actual server AI goals run. */
 public final class RCTTrainerTickGameTest implements CustomTestMethodInvoker {
+    @GameTest(maxTicks = 400)
+    public void loadedTrainerNetworkSnapshotRoundTrips(net.minecraft.gametest.framework.GameTestHelper context) throws Exception {
+        var source = RCTMod.getInstance().getTrainerManager();
+        long expected = source.getAllData().count();
+        if (expected < 1000) throw new AssertionError("Real trainer datapack was not loaded: " + expected);
+        var snapshot = TrainerManager.class.getDeclaredMethod("networkSnapshot");
+        var load = TrainerManager.class.getDeclaredMethod("loadNetworkSnapshot", byte[].class);
+        snapshot.setAccessible(true);
+        load.setAccessible(true);
+        byte[] payload = (byte[]) snapshot.invoke(source);
+        var target = new TrainerManager();
+        load.invoke(target, (Object) payload);
+        long actual = target.getAllData().count();
+        if (actual != expected) throw new AssertionError("Trainer snapshot count changed: " + expected + " -> " + actual);
+        source.getAllData().forEach(entry -> {
+            var before = entry.getValue().getTrainerTeam().getTeam();
+            var after = target.getData(entry.getKey()).getTrainerTeam().getTeam();
+            if (before.size() != after.size()) throw new AssertionError("Team size changed: " + entry.getKey());
+            for (int i = 0; i < before.size(); i++) {
+                if (!java.util.Arrays.equals(before.get(i).getHeldItems(), after.get(i).getHeldItems()))
+                    throw new AssertionError("Held items changed: " + entry.getKey() + " slot " + i);
+            }
+        });
+        System.out.println("[RCT GameTest] Round-tripped " + actual + " loaded trainers and their held items");
+        context.succeed();
+    }
     private static final int TICK_COUNT = 20;
 
     @GameTest(maxTicks = 400)

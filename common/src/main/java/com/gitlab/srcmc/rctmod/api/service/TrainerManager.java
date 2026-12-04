@@ -41,6 +41,7 @@ import java.util.stream.Stream;
 
 import com.cobblemon.mod.common.Cobblemon;
 import com.gitlab.srcmc.rctapi.api.errors.RCTException;
+import com.gitlab.srcmc.rctapi.api.models.HeldItemsModel;
 import com.gitlab.srcmc.rctapi.api.trainer.Trainer;
 import com.gitlab.srcmc.rctapi.api.trainer.TrainerNPC;
 import com.gitlab.srcmc.rctmod.ModCommon;
@@ -89,6 +90,14 @@ public class TrainerManager extends DataPackManager {
 
     private static final int NETWORK_SNAPSHOT_VERSION = 1;
     private static final int MAX_NETWORK_TRAINERS = 100_000;
+    // Datapack parsing accepts held items as a string or array. Gson's
+    // reflective serializer otherwise emits an object the parser rejects.
+    private static final com.google.gson.Gson NETWORK_GSON = JsonUtils.GSON.newBuilder()
+        .registerTypeAdapter(HeldItemsModel.class, (com.google.gson.JsonSerializer<HeldItemsModel>) (items, type, context) -> {
+            var result = new JsonArray();
+            for (String id : items.getItemIds()) result.add(id);
+            return result;
+        }).create();
 
     public TrainerManager() {
         super(PackType.SERVER_DATA);
@@ -127,6 +136,7 @@ public class TrainerManager extends DataPackManager {
         var t = new Thread(() -> {
             try {
                 this.loadNetworkSnapshot(BatchedPayload.combine(pls));
+                ModCommon.LOG.info("Loaded trainer manager network snapshot: {} trainers", this.trainerMobs.size());
             } catch(RuntimeException e) {
                 ModCommon.LOG.error("Rejected invalid trainer manager network snapshot", e);
             }
@@ -167,7 +177,7 @@ public class TrainerManager extends DataPackManager {
             var value = new JsonObject();
             value.addProperty("id", entry.getKey());
             value.add("data", JsonUtils.GSON.toJsonTree(entry.getValue()));
-            value.add("team", JsonUtils.GSON.toJsonTree(entry.getValue().getTrainerTeam()));
+            value.add("team", NETWORK_GSON.toJsonTree(entry.getValue().getTrainerTeam()));
             trainers.add(value);
         });
         root.add("trainers", trainers);

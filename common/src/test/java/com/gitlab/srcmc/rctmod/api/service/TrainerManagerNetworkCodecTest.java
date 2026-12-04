@@ -1,6 +1,7 @@
 package com.gitlab.srcmc.rctmod.api.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.nio.charset.StandardCharsets;
@@ -10,6 +11,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import com.gitlab.srcmc.rctapi.api.util.Text;
+import com.gitlab.srcmc.rctapi.api.models.PokemonModel;
+import com.gitlab.srcmc.rctapi.api.models.HeldItemsModel;
 import com.gitlab.srcmc.rctmod.api.data.pack.SeriesMetaData;
 import com.gitlab.srcmc.rctmod.api.data.pack.TrainerMobData;
 import com.gitlab.srcmc.rctmod.api.data.pack.TrainerTeam;
@@ -37,7 +40,11 @@ class TrainerManagerNetworkCodecTest {
             TrainerType.clear();
             TrainerType.register("normal", new TrainerType(Text.literal("Normal")));
             var trainer = new TrainerMobData();
-            trainer.attachNetworkData(new TrainerTeam("fixture", "Fixture Trainer", null, null, null, List.of(), List.of()), "fixture");
+            var pokemon = new PokemonModel();
+            var heldItem = PokemonModel.class.getDeclaredField("heldItem");
+            heldItem.setAccessible(true);
+            heldItem.set(pokemon, new HeldItemsModel(List.of("minecraft:apple", "minecraft:stick")));
+            trainer.attachNetworkData(new TrainerTeam("fixture", "Fixture Trainer", null, null, null, List.of(), List.of(new PokemonModel(), pokemon)), "fixture");
             var source = new TrainerManager();
             var trainerMobs = TrainerManager.class.getDeclaredField("trainerMobs");
             trainerMobs.setAccessible(true);
@@ -48,6 +55,8 @@ class TrainerManagerNetworkCodecTest {
 
             assertEquals(1, target.getAllData().count());
             assertEquals("Fixture Trainer", target.getData("fixture").getTrainerTeam().getName().getLiteral());
+            assertArrayEquals(new String[0], target.getData("fixture").getTrainerTeam().getTeam().getFirst().getHeldItems());
+            assertArrayEquals(new String[]{"minecraft:apple", "minecraft:stick"}, target.getData("fixture").getTrainerTeam().getTeam().get(1).getHeldItems());
             assertEquals("normal", target.getData("fixture").getType().id());
         } finally {
             TrainerType.clear();
