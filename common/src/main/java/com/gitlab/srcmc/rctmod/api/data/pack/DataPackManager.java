@@ -166,15 +166,19 @@ public class DataPackManager extends SimplePreparableReloadListener<Void> implem
             return Optional.empty();
         }
 
-        var singlePath = Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, this.contextPaths.getOrDefault(context, context) + "/" + PATH_SINGLE + "/" + trainerId + dl.fileSuffix);
+        // Trainer IDs can come from persisted entities or commands. Invalid
+        // path characters must not crash clients while extracting render state.
+        if(trainerId != null && Identifier.isValidPath(trainerId)) {
+            var singlePath = Identifier.fromNamespaceAndPath(ModCommon.MOD_ID, this.contextPaths.getOrDefault(context, context) + "/" + PATH_SINGLE + "/" + trainerId + dl.fileSuffix);
 
-        if(dl.singleData.containsKey(singlePath)) {
-            return Optional.of(singlePath);
-        } else {
-            var groupsPath = findGroupsKey(trainerId, dl.groupData);
-            
-            if(groupsPath != null) {
-                return Optional.of(groupsPath);
+            if(dl.singleData.containsKey(singlePath)) {
+                return Optional.of(singlePath);
+            } else {
+                var groupsPath = findGroupsKey(trainerId, dl.groupData);
+
+                if(groupsPath != null) {
+                    return Optional.of(groupsPath);
+                }
             }
         }
 

@@ -9,6 +9,10 @@
 > for teams with held-item entries. The public.2 candidate corrects this and
 > needs to be used on both client and server.
 
+> **public.3:** protects the client renderer from malformed trainer IDs such
+> as IDs containing `:`. The fallback applies when loading trainer textures;
+> malformed IDs still do not identify a valid trainer.
+
 | Minecraft | Loader | Java | Port baseline |
 | --- | --- | --- | --- |
 | 26.3 | Fabric 0.19.5+ | 25 | RCT 0.19.2-beta |
@@ -17,7 +21,7 @@ This port requires compatible 26.3 builds of [Cobblemon](https://github.com/hugo
 [RCT API](https://github.com/hugolsramos01-bit/rctapi-26.3-fabric-port),
 Fabric API, Architectury and Forge Config API Port. Builds made for Minecraft
 1.21.1 are not interchangeable with these ports. An experimental
-[public.2 pre-release](https://github.com/hugolsramos01-bit/rctmod-26.3-fabric-port/releases/tag/rctmod-0.19.2-26.3-public.2)
+[public.3 pre-release](https://github.com/hugolsramos01-bit/rctmod-26.3-fabric-port/releases/tag/rctmod-0.19.2-26.3-public.3)
 is available; see [the porting notes](PORTING-26.3.md) for source-build setup,
 test results and limitations. NeoForge and TBCS are not validated.
 
@@ -29,6 +33,14 @@ tests and 15 required server GameTests, including a round-trip of all 1,559
 loaded trainers and their held items. An external offline client connected to
 a dedicated server and confirmed loading all 1,559 trainer records. These cover
 selected paths, not authenticated multiplayer or every trainer interaction.
+
+On 5 December, a client GameTest exercised the malformed-ID fallback through
+the actual entity renderer, and all 15 required server GameTests passed. These
+development tests used the local Cobblemon 1.8.2 runtime; see the release notes
+for the separate public 1.8.4 package test. In an isolated external client and
+server with the public 1.8.4 pack dependencies, the new JAR rendered a trainer
+with a malformed ID using the fallback and stayed connected; the client also
+received 1,559 trainer records. This is not a complete trainer battle test.
 
 The original [Mod Community License](LICENSE.txt) remains applicable. It is a
 source-available license and explicitly does not claim to be FOSS. Trainer

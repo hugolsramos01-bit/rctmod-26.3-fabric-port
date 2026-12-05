@@ -75,6 +75,17 @@ public final class TrainerSkinClientGameTest implements FabricClientGameTest {
             context.computeOnClient(client -> {
                 assertBrendanTexture(client, trainerEntities.preconfigured(), "ID set before addFreshEntity");
                 assertBrendanTexture(client, trainerEntities.postconfigured(), "ID set after addFreshEntity");
+                var invalid = client.level.getEntitiesOfClass(TrainerMob.class,
+                    client.player.getBoundingBox().inflate(12),
+                    mob -> trainerEntities.postconfigured().equals(mob.getUUID())).getFirst();
+                invalid.setTrainerId("rctmod:invalid");
+                // A malformed ID must use a fallback rather than crash the render frame.
+                var invalidState = client.getEntityRenderDispatcher().extractEntity(
+                    invalid, client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+                if (!(invalidState instanceof TrainerRenderer.TrainerRenderState state) || state.texture == null) {
+                    throw new AssertionError("Malformed trainer ID did not produce a renderable fallback");
+                }
+                invalid.setTrainerId(TRAINER_ID);
                 return null;
             });
 
